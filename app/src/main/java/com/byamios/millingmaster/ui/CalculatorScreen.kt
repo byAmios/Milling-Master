@@ -680,13 +680,13 @@ fun CalculatorScreen(padding: PaddingValues) {
                     Selector(
                         label = "Стойкость инструмента T",
                         selected = "$table628ToolLifeMinutes мин",
-                        options = listOf(20, 35, 60, 100, 150, 200, 300).map { "$it мин" to it },
+                        options = listOf(20, 35, 60, 100, 150, 200, 300).map { it to "$it мин" },
                         onSelect = { table628ToolLifeMinutes = it }
                     )
                     Selector(
                         label = "Состояние поверхности",
                         selected = if (table628SurfaceHasCrust) "С коркой" else "Без корки",
-                        options = listOf("Без корки" to false, "С коркой" to true),
+                        options = listOf(false to "Без корки", true to "С коркой"),
                         onSelect = { table628SurfaceHasCrust = it }
                     )
                     Text(
