@@ -7,13 +7,13 @@ Offline Android application for a machinist's reference workflow.
 - UI language: Russian
 - Offline-first; no network permission or runtime internet dependency
 - Kotlin, Jetpack Compose, Material 3
-- Local data persistence will be implemented with Room
+- Local data persistence uses Room
 
 ## Initial scope
-- Machine profiles: FSS 400R and 6Т13-29 (names only; no unverified technical limits)
+- Machine profiles: FSS 400R and 6Т13-29 (editable user records; no unverified technical limits)
 - Materials: steel, cast iron, copper, bronze, aluminium
 - User-managed tool catalogue: HSS end mills and disk cutters, plus carbide-insert face-milling heads
-- Operation notes and history
+- User-managed catalog data and offline reference materials
 - Reference information must identify its source and must not present unverified values as safe machine settings
 
 ## Safety boundary
