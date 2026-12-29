@@ -335,7 +335,7 @@ private fun cuttingPreset(material: WorkMaterialEntity, tool: ToolEntity?): Cutt
     val toolMaterialText = "${tool?.toolMaterial.orEmpty()} ${tool?.insertGrade.orEmpty()}".lowercase()
     val carbide = listOf("твердосплав", "карбид", "пластин", "снп", "смп", "т15к6", "т5к10")
         .any { toolMaterialText.contains(it) } ||
-        Regex("""\\bвк\\d*\\b""").containsMatchIn(toolMaterialText)
+        Regex("""\bвк\d*\b""").containsMatchIn(toolMaterialText)
     val hss = listOf("р6м5", "р18", "быстрореж", "hss", "m2")
         .any { toolMaterialText.contains(it) }
     // Never assume an unknown insert/tool material is HSS: that can select
