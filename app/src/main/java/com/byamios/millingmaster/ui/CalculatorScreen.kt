@@ -1,5 +1,6 @@
 package com.byamios.millingmaster.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -17,10 +18,14 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -29,11 +34,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import com.byamios.millingmaster.data.MachineEntity
 import com.byamios.millingmaster.data.MillingDatabaseProvider
 import com.byamios.millingmaster.data.WorkMaterialEntity
@@ -43,12 +49,7 @@ import com.byamios.millingmaster.domain.MillingOperatingPointSelector
 import com.byamios.millingmaster.domain.QuickMillingPresetSelector
 import java.util.Locale
 
-private val CalculatorPanel = Color(0xFF1B2228)
-private val CalculatorAccent = Color(0xFFFF9B42)
-private val CalculatorMuted = Color(0xFF9AA7B1)
-private val CalculatorGreen = Color(0xFF74C0A8)
-
-private val cutterMaterialOptions = listOf(
+private val CutterMaterialOptions = listOf(
     "Р6М5" to "Р6М5 — быстрорежущая сталь",
     "Р6М5К5" to "Р6М5К5 — HSS-E / кобальтовая",
     "ВК8" to "ВК8 — твёрдый сплав ВК",
@@ -88,6 +89,7 @@ fun CalculatorScreen(padding: PaddingValues) {
 
     val isFu400R = MachineStepSelector.isFu400R(machine?.name, machine?.model)
     val is6T13 = MachineStepSelector.is6T13_29(machine?.name, machine?.model)
+    val hasConfirmedStepTables = isFu400R || is6T13
     val spindleSteps = when {
         isFu400R -> MachineStepSelector.fu400RpmSteps
         is6T13 -> MachineStepSelector.machine6T13RpmSteps
@@ -131,21 +133,49 @@ fun CalculatorScreen(padding: PaddingValues) {
         else -> null
     }
 
+    val actualFeedPerTooth = if (result != null && selectedRpm != null && teeth != null) {
+        result.feedMmMin / (selectedRpm * teeth)
+    } else null
+
     Column(
-        modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(padding)
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text("Калькулятор режимов", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            Text("Пять параметров — готовые обороты и подача", color = CalculatorMuted)
+        Column(
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                "Режимы резания",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                "Подбор оборотов и подачи по параметрам фрезы",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
 
         Card(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            colors = CardDefaults.cardColors(containerColor = CalculatorPanel),
-            shape = RoundedCornerShape(18.dp)
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
         ) {
-            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    "Станок и заготовка",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold
+                )
                 Selector(
                     label = "Станок",
                     selected = machine?.name ?: "Список станков пуст",
@@ -162,21 +192,30 @@ fun CalculatorScreen(padding: PaddingValues) {
                     },
                     onSelect = { selectedMaterial = it }
                 )
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
+
+                Text(
+                    "Фреза",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold
+                )
                 Selector(
                     label = "Материал фрезы",
-                    selected = cutterMaterialOptions.firstOrNull { it.first == selectedCutterMaterial }?.second
+                    selected = CutterMaterialOptions.firstOrNull { it.first == selectedCutterMaterial }?.second
                         ?: selectedCutterMaterial,
-                    options = cutterMaterialOptions.map { it.first to it.second },
+                    options = CutterMaterialOptions,
                     onSelect = { selectedCutterMaterial = it }
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(
                         value = diameterText,
-                        onValueChange = { diameterText = it.filter { ch -> ch.isDigit() || ch == ',' || ch == '.' } },
+                        onValueChange = { diameterText = it.filterDecimalInput() },
                         modifier = Modifier.weight(1f),
                         label = { Text("Диаметр D, мм") },
                         singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        colors = calculatorFieldColors()
                     )
                     OutlinedTextField(
                         value = teethText,
@@ -184,14 +223,8 @@ fun CalculatorScreen(padding: PaddingValues) {
                         modifier = Modifier.weight(1f),
                         label = { Text("Число зубьев Z") },
                         singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
-                    )
-                }
-                if (is6T13) {
-                    Text(
-                        "Для 6Т13-29 подача рассчитана по X/Y. Точные ступени оси Z пока не подтверждены.",
-                        color = CalculatorMuted,
-                        style = MaterialTheme.typography.bodySmall
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        colors = calculatorFieldColors()
                     )
                 }
             }
@@ -200,83 +233,224 @@ fun CalculatorScreen(padding: PaddingValues) {
         if (result != null && preset != null && selectedRpm != null) {
             Card(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                colors = CardDefaults.cardColors(containerColor = CalculatorPanel),
-                shape = RoundedCornerShape(18.dp)
+                shape = RoundedCornerShape(22.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
             ) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        "УСРЕДНЁННЫЙ СТАРТОВЫЙ РЕЖИМ",
-                        color = CalculatorAccent,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Column(Modifier.weight(1f)) {
-                            Text("ОБОРОТЫ", color = CalculatorMuted, style = MaterialTheme.typography.labelSmall)
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            if (hasConfirmedStepTables) "Результат подбора" else "Теоретический расчёт",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Surface(
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            shape = RoundedCornerShape(50)
+                        ) {
                             Text(
-                                selectedRpm.formatMachineStep(),
-                                style = MaterialTheme.typography.headlineMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White
+                                "Ориентир",
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold
                             )
-                            Text("об/мин", color = CalculatorMuted, style = MaterialTheme.typography.bodySmall)
-                        }
-                        Column(Modifier.weight(1f)) {
-                            Text("ПОДАЧА", color = CalculatorMuted, style = MaterialTheme.typography.labelSmall)
-                            Text(
-                                result.feedMmMin.formatMachineStep(),
-                                style = MaterialTheme.typography.headlineMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = CalculatorGreen
-                            )
-                            Text("мм/мин", color = CalculatorMuted, style = MaterialTheme.typography.bodySmall)
                         }
                     }
-                    Text(
-                        "Базовый усреднённый профиль: Vc ${preset.cuttingSpeedMMin.formatNumber()} м/мин  •  fz ${preset.feedPerToothMm.formatPerTooth()} мм/зуб",
-                        color = CalculatorMuted,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    Text(
-                        "Фактически на ступенях станка: Vc ${result.actualCuttingSpeedMMin.formatNumber()} м/мин  •  fz ${(result.feedMmMin / (selectedRpm * teeth!!)).formatPerTooth()} мм/зуб",
-                        color = CalculatorMuted,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    if (machineLimited) {
-                        Text(
-                            "Обороты и/или подача округлены вниз до ближайших ступеней станка.",
-                            color = CalculatorMuted,
-                            style = MaterialTheme.typography.bodySmall
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        MetricTile(
+                            title = "Обороты",
+                            value = selectedRpm.formatMachineStep(),
+                            unit = "об/мин",
+                            valueColor = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f)
+                        )
+                        MetricTile(
+                            title = "Подача",
+                            value = result.feedMmMin.formatMachineStep(),
+                            unit = "мм/мин",
+                            valueColor = MaterialTheme.colorScheme.secondary,
+                            modifier = Modifier.weight(1f)
                         )
                     }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
+
                     Text(
-                        "Профиль: ${preset.workpieceLabel} • ${preset.cutterLabel}. Значения усреднённые; тип геометрии, покрытие, вылет и глубина резания отдельно не учитываются.",
-                        color = CalculatorMuted,
-                        style = MaterialTheme.typography.bodySmall
+                        "Фактические значения после выбора ступеней",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        DetailValue(
+                            label = "Vc",
+                            value = "${result.actualCuttingSpeedMMin.formatNumber()} м/мин",
+                            modifier = Modifier.weight(1f)
+                        )
+                        DetailValue(
+                            label = "fz",
+                            value = actualFeedPerTooth?.formatPerTooth()?.let { "$it мм/зуб" } ?: "—",
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
                     Text(
-                        "Это ориентир для начала настройки, не паспортный режим изготовителя. При сомнении снизь нагрузку и проверь пробным проходом.",
-                        color = CalculatorAccent,
-                        style = MaterialTheme.typography.bodySmall
+                        "Базовый профиль: Vc ${preset.cuttingSpeedMMin.formatNumber()} м/мин  ·  fz ${preset.feedPerToothMm.formatPerTooth()} мм/зуб",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    if (!hasConfirmedStepTables) {
+                        NoticeText(
+                            title = "Ступени станка не внесены",
+                            message = "Показаны теоретические значения. Это не подтверждённые положения рукояток: проверь доступные обороты и подачи на выбранном станке."
+                        )
+                    }
+                    if (machineLimited) {
+                        NoticeText(
+                            title = "Учтены ступени станка",
+                            message = "Обороты и/или подача уменьшены до ближайших доступных ступеней. Значения округляются только вниз."
+                        )
+                    }
+                    if (is6T13) {
+                        Text(
+                            "Для 6Т13-29 подача рассчитана по X/Y. Точные ступени оси Z пока не подтверждены.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    Text(
+                        "Профиль усреднённый: точная марка сплава, геометрия и покрытие фрезы, вылет и глубина резания отдельно не учитываются. Сверь значения с рекомендациями изготовителя и проверь пробным проходом.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
         } else {
             Card(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                colors = CardDefaults.cardColors(containerColor = CalculatorPanel),
-                shape = RoundedCornerShape(18.dp)
+                shape = RoundedCornerShape(22.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.62f)),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
             ) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("ЧТО НУЖНО ДЛЯ РАСЧЁТА", color = CalculatorAccent, fontWeight = FontWeight.Bold)
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     Text(
-                        calculationIssue ?: "Выбери материалы и введи диаметр с числом зубьев.",
-                        color = CalculatorMuted
+                        "Расчёт появится здесь",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        calculationIssue ?: "Выбери станок и материалы, затем введи диаметр и число зубьев.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium
                     )
                 }
             }
         }
-        Spacer(Modifier.height(8.dp))
+
+        Spacer(Modifier.height(6.dp))
+    }
+}
+
+@Composable
+private fun MetricTile(
+    title: String,
+    value: String,
+    unit: String,
+    valueColor: Color,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier,
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
+        shape = RoundedCornerShape(17.dp)
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 13.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                title,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                value,
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = valueColor,
+                maxLines = 1
+            )
+            Text(
+                unit,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun DetailValue(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+    }
+}
+
+@Composable
+private fun NoticeText(title: String, message: String) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.38f),
+        shape = RoundedCornerShape(14.dp)
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            Text(
+                title,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                message,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
+    }
+}
+
+@Composable
+private fun calculatorFieldColors() = OutlinedTextFieldDefaults.colors(
+    focusedBorderColor = MaterialTheme.colorScheme.primary,
+    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+    focusedLabelColor = MaterialTheme.colorScheme.primary,
+    unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    cursorColor = MaterialTheme.colorScheme.primary
+)
+
+private fun String.filterDecimalInput(): String {
+    val separatorIndex = indexOfFirst { it == ',' || it == '.' }
+    return filterIndexed { index, char ->
+        char.isDigit() || ((char == ',' || char == '.') && index == separatorIndex)
     }
 }
 
@@ -316,19 +490,18 @@ private fun <T> Selector(
             enabled = options.isNotEmpty(),
             trailingIcon = {
                 ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded && options.isNotEmpty())
-            }
+            },
+            colors = calculatorFieldColors()
         )
         ExposedDropdownMenu(
             expanded = expanded && options.isNotEmpty(),
             onDismissRequest = { expanded = false },
-            containerColor = MaterialTheme.colorScheme.surface
+            containerColor = MaterialTheme.colorScheme.surfaceVariant
         ) {
             options.forEach { (value, title) ->
                 DropdownMenuItem(
                     text = { Text(title, color = MaterialTheme.colorScheme.onSurface) },
                     onClick = {
-                        // Close the popup before changing calculator state to avoid
-                        // keeping a stale menu anchor during recomposition.
                         expanded = false
                         onSelect(value)
                     },
