@@ -15,6 +15,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -42,6 +47,44 @@ import kotlinx.coroutines.launch
 private val ToolPanel = Color(0xFF1B2228)
 private val ToolAccent = Color(0xFFFF9B42)
 private val ToolMuted = Color(0xFF9AA7B1)
+
+private val ToolMaterialOptions = listOf(
+    // Быстрорежущие стали, перечисленные в справочнике В. Л. Косовского.
+    "Р6М5 (HSS)",
+    "Р18 (HSS)",
+    "10Р6М5 (HSS)",
+    "Р6М3 (HSS)",
+    "Р9 (HSS)",
+    "Р12 (HSS)",
+    "Р6М5К5 (HSS-E)",
+    "Р9Ф2К10 (HSS-E)",
+    "Р9М4К8 (HSS-E)",
+    "Р18Ф2К5 (HSS-E)",
+    "Р10Ф5К5 (HSS-E)",
+    // Твёрдые сплавы: марки ТК и ВК не взаимозаменяемы.
+    "Т5К10",
+    "Т15К6",
+    "Т14К8",
+    "ТТ7К12",
+    "ТТ20К9",
+    "Т30К4",
+    "Т5К12В",
+    "ВК4",
+    "ВК6",
+    "ВК8",
+    "ВК10",
+    "ВК3М",
+    "ВК6М",
+    "ВК8В",
+    // Современные и сверхтвёрдые материалы требуют данных конкретного производителя.
+    "Твёрдый сплав с покрытием (марка уточняется)",
+    "Минералокерамика ВОК-60",
+    "Минералокерамика В-3",
+    "Сверхтвёрдый материал Композит 01",
+    "Сверхтвёрдый материал Композит 10",
+    "CBN / эльбор",
+    "PCD / алмаз"
+)
 
 @Composable
 fun ToolCatalogScreen(padding: PaddingValues) {
@@ -120,6 +163,7 @@ fun ToolCatalogScreen(padding: PaddingValues) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ToolEditorDialog(
     initial: ToolEntity?,
@@ -134,6 +178,7 @@ private fun ToolEditorDialog(
     var effectiveTeeth by remember(initial) { mutableStateOf(initial?.cuttingEdges?.toString().orEmpty()) }
     var grade by remember(initial) { mutableStateOf(initial?.insertGrade.orEmpty()) }
     var notes by remember(initial) { mutableStateOf(initial?.notes.orEmpty()) }
+    var materialExpanded by remember(initial) { mutableStateOf(false) }
     val insertTool = initial?.insertCount != null ||
         listOf("голов", "пласт", "корпусн", "с мп", "смп", "снп", "сменными пластинами")
             .any { type.contains(it, ignoreCase = true) }
@@ -151,7 +196,40 @@ private fun ToolEditorDialog(
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(name, { name = it }, label = { Text("Название") }, singleLine = true)
                 OutlinedTextField(type, { type = it }, label = { Text("Тип инструмента") }, singleLine = true)
-                OutlinedTextField(material, { material = it }, label = { Text("Материал инструмента") }, singleLine = true)
+                ExposedDropdownMenuBox(
+                    expanded = materialExpanded,
+                    onExpandedChange = { materialExpanded = it }
+                ) {
+                    OutlinedTextField(
+                        value = material,
+                        onValueChange = { material = it },
+                        modifier = Modifier.fillMaxWidth().menuAnchor(),
+                        label = { Text("Материал режущей части / марка") },
+                        supportingText = {
+                            Text("Выбери справочную марку или введи свою вручную. HSS, HSS-E, твёрдый сплав и СТМ имеют разные режимы.")
+                        },
+                        singleLine = true,
+                        trailingIcon = {
+                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = materialExpanded)
+                        }
+                    )
+                    ExposedDropdownMenu(
+                        expanded = materialExpanded,
+                        onDismissRequest = { materialExpanded = false },
+                        containerColor = MaterialTheme.colorScheme.surface
+                    ) {
+                        ToolMaterialOptions.forEach { option ->
+                            DropdownMenuItem(
+                                text = { Text(option, color = MaterialTheme.colorScheme.onSurface) },
+                                onClick = {
+                                    material = option
+                                    materialExpanded = false
+                                },
+                                contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding
+                            )
+                        }
+                    }
+                }
                 OutlinedTextField(diameter, { diameter = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' } }, label = { Text("Диаметр, мм") }, singleLine = true, keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Decimal))
                 if (insertTool) {
                     OutlinedTextField(
