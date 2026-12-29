@@ -183,7 +183,7 @@ private suspend fun createBackupJson(database: com.byamios.millingmaster.data.Mi
 
     return JSONObject().apply {
         put("format", "MILLING_MASTER_BACKUP")
-        put("schemaVersion", 1)
+        put("schemaVersion", 2)
         put("exportedAt", System.currentTimeMillis())
         put("machines", JSONArray().apply {
             machines.forEach { item -> put(JSONObject().apply {
@@ -204,6 +204,7 @@ private suspend fun createBackupJson(database: com.byamios.millingmaster.data.Mi
             materials.forEach { item -> put(JSONObject().apply {
                 put("id", item.id); put("name", item.name); put("grade", item.grade)
                 put("groupName", item.groupName); put("notes", item.notes)
+                put("hardnessHB", item.hardnessHB ?: JSONObject.NULL)
             }) }
         })
     }.toString(2)
@@ -212,7 +213,8 @@ private suspend fun createBackupJson(database: com.byamios.millingmaster.data.Mi
 private fun parseBackup(raw: String): BackupData {
     val root = JSONObject(raw)
     require(root.optString("format") == "MILLING_MASTER_BACKUP") { "Это не файл резервной копии MILLING MASTER" }
-    require(root.optInt("schemaVersion", -1) == 1) { "Версия файла не поддерживается" }
+    val schemaVersion = root.optInt("schemaVersion", -1)
+    require(schemaVersion in 1..2) { "Версия файла не поддерживается" }
     require(root.has("machines") && root.has("tools") && root.has("materials")) { "В файле отсутствуют обязательные разделы" }
 
     val machines = root.getJSONArray("machines").let { array ->
@@ -237,7 +239,15 @@ private fun parseBackup(raw: String): BackupData {
     val materials = root.getJSONArray("materials").let { array ->
         (0 until array.length()).map { i ->
             val o = array.getJSONObject(i)
-            WorkMaterialEntity(id = o.getLong("id"), name = o.getString("name"), grade = o.optString("grade"), groupName = o.optString("groupName"), notes = o.optString("notes"))
+            WorkMaterialEntity(
+                id = o.getLong("id"),
+                name = o.getString("name"),
+                grade = o.optString("grade"),
+                groupName = o.optString("groupName"),
+                notes = o.optString("notes"),
+                hardnessHB = if (schemaVersion >= 2 && o.has("hardnessHB") && !o.isNull("hardnessHB"))
+                    o.getInt("hardnessHB") else null
+            )
         }
     }
     require(machines.all { it.id > 0 } && tools.all { it.id > 0 } && materials.all { it.id > 0 }) { "В файле обнаружены некорректные идентификаторы" }
@@ -254,5 +264,8 @@ private fun parseBackup(raw: String): BackupData {
             (tool.cuttingEdges == null || tool.cuttingEdges > 0) &&
             (tool.insertCount == null || tool.insertCount > 0)
     }) { "В файле есть инструмент с некорректным диаметром, эффективным числом зубьев или количеством пластин" }
+    require(materials.all { it.hardnessHB == null || it.hardnessHB in 1..1000 }) {
+        "В файле есть материал с некорректной твёрдостью HB"
+    }
     return BackupData(machines, tools, materials)
 }
