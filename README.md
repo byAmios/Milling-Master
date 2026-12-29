@@ -11,10 +11,11 @@ Offline Android application for a machinist's reference workflow.
 
 ## Initial scope
 - Machine profiles: FU 400 R and 6Т13-29 (editable user records; no unverified technical limits)
-- Materials: steel, cast iron, copper, bronze, aluminium
-- User-managed tool catalogue: HSS end mills and disk cutters, plus carbide-insert face-milling heads
+- Materials: construction and stainless steels, cast iron, copper, brass, bronze, aluminium; titanium and heat-resistant alloys are catalogued but have no automatic preset
+- User-managed tool catalogue templates: HSS R6M5/R6M5K5 end mills, keyseat, slitting, three-sided disk, cylindrical, angular, T-slot and dovetail cutters; solid-carbide and replaceable-insert face/end/disk cutters
 - User-managed catalog data and offline reference materials
 - Reference information must identify its source and must not present unverified values as safe machine settings
+- Cutter taxonomy, materials and data-entry rules: [docs/TOOL_CATALOG.md](docs/TOOL_CATALOG.md)
 
 ## Safety boundary
 This app is a reference and record-keeping aid. It does not issue unattended, ready-to-run cutting parameters. Any machining data must be checked against the tool manufacturer's documentation, workpiece material specification, machine documentation and competent shop practice before use.
