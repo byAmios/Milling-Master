@@ -4,8 +4,8 @@ package com.byamios.millingmaster.domain
  * Tabulated reference values copied from V. L. Kosovskiy,
  * "Справочник фрезеровщика", 4th ed., 2001, table 6.26.
  *
- * Contains only the verified HSS end-mill feed matrix from table 6.26
- * (aluminium alloys), Kosovskiy, 4th ed., 2001.
+ * Contains verified end-mill feed matrices from tables 6.24 (cast iron,
+ * HSS and carbide) and 6.26 (aluminium alloys, HSS), Kosovskiy, 4th ed., 2001.
  * Rows are the product ap*ae (mm²); diameter column 36 represents D=36..63 mm.
  */
 object MillingReferenceTables {
@@ -49,7 +49,7 @@ object MillingReferenceTables {
         ReferenceFeedRow(30.0, listOf(0.06, 0.09, 0.14, 0.21, 0.23, 0.27, 0.29)),
         ReferenceFeedRow(40.0, listOf(0.05, 0.08, 0.13, 0.17, 0.21, 0.23, 0.26)),
         ReferenceFeedRow(50.0, listOf(0.07, 0.07, 0.12, 0.14, 0.18, 0.21, 0.23)),
-        ReferenceFeedRow(65.0, listOf(0.03, 0.06, 0.10, 0.13, 0.16, 0.18, 0.21)),
+        ReferenceFeedRow(65.0, listOf(null, null, 0.10, 0.13, 0.16, 0.18, 0.21)),
         ReferenceFeedRow(80.0, listOf(0.03, 0.06, 0.09, 0.12, 0.14, 0.18, 0.19)),
         ReferenceFeedRow(100.0, listOf(null, 0.05, 0.08, 0.10, 0.13, 0.14, 0.17)),
         ReferenceFeedRow(140.0, listOf(null, 0.04, 0.05, 0.09, 0.12, 0.13, 0.16)),
@@ -121,7 +121,7 @@ object MillingReferenceTables {
 
     /**
      * Applies the correction factors printed beside Kosovskiy's tables
-     * 6.24–6.26. This is applicable to the table 6.26 lookup in this app.
+     * 6.24–6.26. This is applied only after a supported table lookup.
      * Returns null for a missing/invalid overhang ratio outside the table.
      */
     fun applyEndMillFeedCorrections(
