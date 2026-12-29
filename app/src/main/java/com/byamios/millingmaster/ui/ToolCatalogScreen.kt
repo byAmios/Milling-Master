@@ -134,7 +134,7 @@ private fun ToolEditorDialog(
     var grade by remember(initial) { mutableStateOf(initial?.insertGrade.orEmpty()) }
     var notes by remember(initial) { mutableStateOf(initial?.notes.orEmpty()) }
     val insertTool = initial?.insertCount != null ||
-        listOf("голов", "пласт", "корпусн", "с мп", "снп", "сменными пластинами")
+        listOf("голов", "пласт", "корпусн", "с мп", "смп", "снп", "сменными пластинами")
             .any { type.contains(it, ignoreCase = true) }
     val parsedDiameter = diameter.replace(',', '.').toDoubleOrNull()
     val parsedCount = count.toIntOrNull()
