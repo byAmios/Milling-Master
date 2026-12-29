@@ -125,15 +125,18 @@ fun CalculatorScreen(padding: PaddingValues) {
     val isHssTool = isHssCutterMaterial(tool)
     val isCarbideTool = isCarbideCutterMaterial(tool)
     val workMaterialText = "${material?.name.orEmpty()} ${material?.grade.orEmpty()} ${material?.groupName.orEmpty()}".lowercase()
+    val isCastIronWorkpiece = workMaterialText.contains("чуг")
     val isAluminiumWorkpiece = workMaterialText.contains("алю")
     val areaProduct = if (axialDepth != null && radialWidth != null) axialDepth * radialWidth else null
     val overhangRatio = if (overhang != null && diameterValue != null) overhang / diameterValue else null
 
-    // Only the HSS end-mill / aluminium-alloy feed matrix (table 6.26)
-    // has been fully transcribed and checked cell-by-cell. Table 6.24 is
-    // deliberately not enabled until its separate HSS/carbide blocks are
-    // transcribed independently.
-    val referenceTable = if (isSolidEndMill && isAluminiumWorkpiece && isHssTool) "6.26" else null
+    // Verified end-mill feed tables: 6.24 for cast iron (separate HSS/carbide
+    // blocks have matching numeric cells) and 6.26 for HSS on aluminium.
+    val referenceTable = when {
+        isSolidEndMill && isCastIronWorkpiece && (isHssTool || isCarbideTool) -> "6.24"
+        isSolidEndMill && isAluminiumWorkpiece && isHssTool -> "6.26"
+        else -> null
+    }
     val referenceFzCandidate = referenceTable != null
 
     val referenceMaxArea = if (isSolidEndMill &&
@@ -171,7 +174,7 @@ fun CalculatorScreen(padding: PaddingValues) {
         referenceFzCandidate && toothConstruction == "Не указано" ->
             "Для табличной подачи выбери конструкцию зубьев: крупные или мелкие."
         referenceFzCandidate && cuttingPass != "Черновая" ->
-            "Таблица 6.26 относится к черновому фрезерованию. Для чистовой обработки нужна отдельная таблица/данные изготовителя."
+            "Таблицы 6.24–6.26 относятся к черновому фрезерованию. Для чистовой обработки нужна отдельная таблица/данные изготовителя."
         referenceFzCandidate && axialDepth != null && diameterValue != null && axialDepth >= diameterValue ->
             "Таблица для концевых фрез требует глубину ap меньше диаметра D."
         isSolidEndMill && overhangCorrection == null ->
@@ -185,6 +188,10 @@ fun CalculatorScreen(padding: PaddingValues) {
 
     val referenceFzBase = when {
         tableGeometryIssue != null || areaProduct == null || diameterValue == null -> null
+        referenceTable == "6.24" -> MillingReferenceTables.castIronEndMillFeedPerTooth(
+            diameterMm = diameterValue,
+            areaProductMm2 = areaProduct
+        )
         referenceTable == "6.26" -> MillingReferenceTables.aluminiumHssEndMillFeedPerTooth(
             diameterMm = diameterValue,
             areaProductMm2 = areaProduct
@@ -196,7 +203,8 @@ fun CalculatorScreen(padding: PaddingValues) {
             baseFeedPerTooth = base,
             overhangToDiameter = overhangRatio ?: return@let null,
             coarseTeeth = toothConstruction == "Крупные",
-            slotMilling = operationType == "Паз"
+            slotMilling = operationType == "Паз",
+            minimumFeedPerTooth = if (isCarbideTool) 0.03 else 0.02
         )
     }
     val referenceFzIssue = when {
@@ -336,7 +344,7 @@ fun CalculatorScreen(padding: PaddingValues) {
             if (manualMode)
                 "Проверь ручную скорость Vc."
             else if (referenceFz != null)
-                "Подача fz рассчитана по таблице 6.26, но скорость Vc ещё не взята из таблиц 6.28–6.32. Включи оценочный профиль или введи Vc вручную."
+                "Подача fz рассчитана по таблице $referenceTable, но скорость Vc ещё не взята из таблиц 6.28–6.32. Включи оценочный профиль или введи Vc вручную."
             else "Не удалось определить скорость резания для выбранного материала."
         recommendedFz == null || !recommendedFz.isFinite() || recommendedFz <= 0.0 ->
             if (manualMode)
@@ -622,7 +630,7 @@ fun CalculatorScreen(padding: PaddingValues) {
                     }
                     if (referenceFz != null && !manualMode) {
                         Text(
-                            "Базовая fz взята из таблицы 6.26 Косовского (2001) по ap×ae и диаметру. Затем применены поправки из блока к таблице 6.24: вылет L/D, крупные/мелкие зубья и паз. Соблюдён минимальный fz для HSS 0,02 мм/зуб.",
+                            "Базовая fz взята из таблицы $referenceTable Косовского (2001) по ap×ae и диаметру. Затем применены поправки: вылет L/D, крупные/мелкие зубья, форма поверхности. Минимальный fz: 0,02 мм/зуб для HSS и 0,03 мм/зуб для твёрдого сплава.",
                             color = CalculatorMuted,
                             style = MaterialTheme.typography.bodySmall
                         )
