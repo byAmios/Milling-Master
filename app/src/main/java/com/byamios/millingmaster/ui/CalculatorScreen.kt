@@ -85,6 +85,9 @@ fun CalculatorScreen(padding: PaddingValues) {
         ?: materials.firstOrNull { it.name.contains("медь", true) }
         ?: materials.firstOrNull()
     val tool = selectedTool?.let { chosen -> tools.firstOrNull { it.id == chosen.id } }
+        ?: tools.firstOrNull {
+            it.toolMaterial.contains("Р6М5", true) && (it.cuttingEdges ?: it.insertCount) != null
+        }
         ?: tools.firstOrNull { it.toolMaterial.contains("Р6М5", true) }
         ?: tools.firstOrNull()
     val diameterValue = diameter.replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() && it > 0.0 }
