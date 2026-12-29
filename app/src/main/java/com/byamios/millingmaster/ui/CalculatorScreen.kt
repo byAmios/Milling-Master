@@ -763,7 +763,7 @@ fun CalculatorScreen(padding: PaddingValues) {
         if (result != null && recommendedVc != null && recommendedFz != null) {
             Card(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF202C2A)),
+                colors = CardDefaults.cardColors(containerColor = CalculatorPanel),
                 shape = RoundedCornerShape(18.dp)
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -774,7 +774,7 @@ fun CalculatorScreen(padding: PaddingValues) {
                             referenceFz != null -> "ТАБЛИЧНАЯ ПОДАЧА fz • СКОРОСТЬ Vc ОЦЕНОЧНАЯ"
                             else -> "ОЦЕНОЧНЫЙ СТАРТОВЫЙ РЕЖИМ"
                         },
-                        color = if (isFu400R || is6T13) CalculatorGreen else CalculatorAccent,
+                        color = if (manualMode && (isFu400R || is6T13)) CalculatorGreen else CalculatorAccent,
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold
                     )
