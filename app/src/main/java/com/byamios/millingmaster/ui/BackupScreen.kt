@@ -241,8 +241,19 @@ private fun parseBackup(raw: String): BackupData {
         }
     }
     require(machines.all { it.id > 0 } && tools.all { it.id > 0 } && materials.all { it.id > 0 }) { "В файле обнаружены некорректные идентификаторы" }
+    require(machines.map { it.id }.distinct().size == machines.size &&
+        tools.map { it.id }.distinct().size == tools.size &&
+        materials.map { it.id }.distinct().size == materials.size) {
+        "В файле обнаружены повторяющиеся идентификаторы"
+    }
     require(machines.all { it.name.isNotBlank() } && tools.all { it.name.isNotBlank() && it.toolType.isNotBlank() } && materials.all { it.name.isNotBlank() }) {
         "В файле есть записи без обязательного названия"
     }
+    require(tools.all { tool ->
+        (tool.diameterMm == null || (tool.diameterMm.isFinite() && tool.diameterMm > 0.0)) &&
+            (tool.cuttingEdges == null || tool.cuttingEdges > 0) &&
+            (tool.insertCount == null || tool.insertCount > 0) &&
+            !(tool.cuttingEdges != null && tool.insertCount != null)
+    }) { "В файле есть инструмент с некорректным диаметром или количеством зубьев/пластин" }
     return BackupData(machines, tools, materials)
 }
