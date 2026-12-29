@@ -365,7 +365,7 @@ fun CalculatorScreen(padding: PaddingValues) {
         selectedRpmStep * effectiveTeeth * recommendedFz
     } else null
     val selectedFeedStep = if ((is6T13 && feedAxis == "Z") ||
-        (isEndMill && operationType == "Вертикальное врезание" && !manualMode) ||
+        (isEndMill && operationType == "Вертикальное врезание") ||
         geometryInputIssue != null || (referenceFzIssue != null && !allowEstimatedProfiles && !manualMode && !table628Mode)
     ) {
         null
@@ -580,7 +580,7 @@ fun CalculatorScreen(padding: PaddingValues) {
                 }
                 Text("Источник режимов", color = CalculatorMuted)
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (isSolidEndMill && isStructuralSteelWorkpiece) {
+                    if (isSolidEndMill && isStructuralSteelWorkpiece && isStandardHssTool) {
                         FilterChip(
                             selected = table628Mode,
                             onClick = {
