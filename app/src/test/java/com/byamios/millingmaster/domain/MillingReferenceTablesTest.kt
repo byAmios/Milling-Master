@@ -25,17 +25,20 @@ class MillingReferenceTablesTest {
             MillingReferenceTables.aluminiumHssEndMillFeedPerTooth(8.0, 45.0)!!,
             0.0001
         )
-        // Restored D=8 and D=12 cells in the 80 mm² row, from the printed table.
+        // The printed table has values at D=8 and D=12 for ap×ae=65;
+        // the corresponding D=8 and D=12 cells are blank at ap×ae=80.
         assertEquals(
             0.03,
-            MillingReferenceTables.aluminiumHssEndMillFeedPerTooth(8.0, 80.0)!!,
+            MillingReferenceTables.aluminiumHssEndMillFeedPerTooth(8.0, 65.0)!!,
             0.0001
         )
         assertEquals(
             0.06,
-            MillingReferenceTables.aluminiumHssEndMillFeedPerTooth(12.0, 80.0)!!,
+            MillingReferenceTables.aluminiumHssEndMillFeedPerTooth(12.0, 65.0)!!,
             0.0001
         )
+        assertNull(MillingReferenceTables.aluminiumHssEndMillFeedPerTooth(8.0, 80.0))
+        assertNull(MillingReferenceTables.aluminiumHssEndMillFeedPerTooth(12.0, 80.0))
         // Restored the D=12 cell at 140 mm².
         assertEquals(
             0.04,
@@ -64,28 +67,23 @@ class MillingReferenceTablesTest {
 
     @Test
     fun appliesKosovskiyFeedCorrectionFactors() {
+        // Plane/step/contour: k = 1.0; slot: k = 0.8.
         assertEquals(
-            0.08,
+            0.10,
             MillingReferenceTables.applyEndMillFeedCorrections(0.10, 2.0, true, false)!!,
             0.0001
         )
         assertEquals(
-            0.056,
+            0.04032,
             MillingReferenceTables.applyEndMillFeedCorrections(0.10, 4.0, false, true)!!,
             0.0001
         )
         assertEquals(
-            0.09,
+            0.072,
             MillingReferenceTables.applyEndMillFeedCorrections(0.10, 2.5, true, true)!!,
             0.0001
         )
         assertNull(MillingReferenceTables.applyEndMillFeedCorrections(0.10, 5.01, true, false))
-        // For a plane/step/contour, the handbook shape factor is 0.8.
-        assertEquals(
-            0.072,
-            MillingReferenceTables.applyEndMillFeedCorrections(0.10, 2.5, true, false)!!,
-            0.0001
-        )
         // Apply the 0.02 HSS minimum when all handbook factors would
         // otherwise reduce fz below the minimum recommendation.
         assertEquals(
