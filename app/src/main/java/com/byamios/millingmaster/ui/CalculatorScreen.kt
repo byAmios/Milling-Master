@@ -199,7 +199,7 @@ fun CalculatorScreen(padding: PaddingValues) {
                     Text(it, color = CalculatorMuted, style = MaterialTheme.typography.bodySmall)
                 }
                 if (is6T13) {
-                    Text("Ступени подачи в расчёте применяются для X/Y. Для оси Z точный ряд ступеней пока не задан.", color = CalculatorAccent, style = MaterialTheme.typography.bodySmall)
+                    Text("Для 6Т13-29 автоматический подбор подачи рассчитан по подтверждённым ступеням X/Y. Для подачи по Z этот результат использовать нельзя: точные ступени Z пока не внесены (известен только максимум 530 мм/мин).", color = CalculatorAccent, style = MaterialTheme.typography.bodySmall)
                 }
                 Text("ЧТО ОБРАБАТЫВАЕМ", color = CalculatorAccent, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                 Selector(
