@@ -560,6 +560,14 @@ private fun cuttingPreset(material: WorkMaterialEntity, tool: ToolEntity?): Cutt
     // Never assume an unknown insert/tool material is HSS: that can select
     // a completely inappropriate cutting-speed and feed profile.
     if (!carbide && !hss) return null
+    val toolFamilyLabel = when {
+        !carbide && !hss -> "не распознано"
+        carbide && listOf("вк4", "вк6", "вк8", "вк10", "вк3м", "вк6м", "вк8в").any { toolMaterialText.contains(it) } ||
+            Regex("""\bвк\d+[а-яё]*\b""").containsMatchIn(toolMaterialText) -> "твёрдый сплав группы ВК"
+        carbide -> "твёрдый сплав группы ТК / сменная пластина"
+        listOf("к5", "ф2к", "м4к", "ф5к").any { toolMaterialText.contains(it) } -> "кобальтовая быстрорежущая сталь HSS-E"
+        else -> "быстрорежущая сталь HSS"
+    }
     val base = when {
         listOf("медь", "бронз", "латун").any { materialText.contains(it) } ->
             if (materialText.contains("латун")) if (carbide) CuttingPreset(140.0, 0.05, "Цветной металл • твёрдый сплав", "Для латуни профиль рассчитан как осторожная отправная точка; уточни марку сплава.") else CuttingPreset(45.0, 0.03, "Цветной металл • Р6М5/быстрорежущая сталь", "Медь и бронза сильно различаются по обрабатываемости; при налипании снижай подачу и проверяй геометрию.")
@@ -579,7 +587,10 @@ private fun cuttingPreset(material: WorkMaterialEntity, tool: ToolEntity?): Cutt
             else CuttingPreset(22.0, 0.025, "Конструкционная сталь • Р6М5", "Для закалённых и легированных сталей этот профиль не применять без уточнения.")
         else -> return null
     }
-    return base.copy(sourceLabel = "Оценочный профиль приложения • ${base.sourceLabel}")
+    return base.copy(
+        sourceLabel = "Оценочный профиль приложения • ${base.sourceLabel}",
+        note = "${base.note} Распознано семейство инструмента: $toolFamilyLabel. Поправка по конкретной марке режущего материала пока не применяется; численные значения Vc/fz нельзя считать паспортными для этой марки."
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
