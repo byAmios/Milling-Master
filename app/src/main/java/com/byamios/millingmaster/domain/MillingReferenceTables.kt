@@ -246,9 +246,13 @@ object MillingReferenceTables {
             minOf(hardnessFactors[lowerIndex], hardnessFactors[upperIndex])
         }
 
+        // Exact diameter bands printed beside table 6.28.
+        // Do not fill the gaps (9, 13...15, 26...31 mm) by inference.
         val diameterFactor = when {
             cutterDiameterMm in 4.0..5.0 -> 0.85
-            cutterDiameterMm in 6.0..31.0 -> 1.0
+            cutterDiameterMm in 6.0..8.0 -> 1.0
+            cutterDiameterMm in 10.0..12.0 -> 1.0
+            cutterDiameterMm in 16.0..25.0 -> 1.0
             cutterDiameterMm in 32.0..36.0 -> 1.1
             else -> return null
         }
