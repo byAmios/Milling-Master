@@ -51,6 +51,7 @@ fun ToolCatalogScreen(padding: PaddingValues) {
     val scope = rememberCoroutineScope()
     var showEditor by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<ToolEntity?>(null) }
+    var pendingDelete by remember { mutableStateOf<ToolEntity?>(null) }
 
     Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp, vertical = 12.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -80,12 +81,29 @@ fun ToolCatalogScreen(padding: PaddingValues) {
                         if (tool.notes.isNotBlank()) Text(tool.notes, color = ToolMuted)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             TextButton(onClick = { editing = tool; showEditor = true }) { Text("Изменить") }
-                            TextButton(onClick = { scope.launch { database.toolDao().deleteById(tool.id) } }) { Text("Удалить", color = Color(0xFFFF8A80)) }
+                            TextButton(onClick = { pendingDelete = tool }) { Text("Удалить", color = Color(0xFFFF8A80)) }
                         }
                     }
                 }
             }
         }
+    }
+
+    pendingDelete?.let { tool ->
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text("Удалить инструмент?") },
+            text = { Text("Запись «${tool.name}» будет удалена из каталога.") },
+            confirmButton = {
+                Button(onClick = {
+                    scope.launch { database.toolDao().deleteById(tool.id) }
+                    pendingDelete = null
+                }) { Text("Удалить") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDelete = null }) { Text("Отмена") }
+            }
+        )
     }
 
     if (showEditor) {
@@ -115,6 +133,13 @@ private fun ToolEditorDialog(
     var count by remember(initial) { mutableStateOf((initial?.insertCount ?: initial?.cuttingEdges)?.toString().orEmpty()) }
     var grade by remember(initial) { mutableStateOf(initial?.insertGrade.orEmpty()) }
     var notes by remember(initial) { mutableStateOf(initial?.notes.orEmpty()) }
+    val insertTool = type.contains("голов", ignoreCase = true) ||
+        type.contains("пласт", ignoreCase = true) ||
+        type.contains("корпусн", ignoreCase = true)
+    val parsedDiameter = diameter.replace(',', '.').toDoubleOrNull()
+    val parsedCount = count.toIntOrNull()
+    val validNumbers = (diameter.isBlank() || (parsedDiameter != null && parsedDiameter > 0.0)) &&
+        (count.isBlank() || (parsedCount != null && parsedCount > 0))
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -125,14 +150,20 @@ private fun ToolEditorDialog(
                 OutlinedTextField(type, { type = it }, label = { Text("Тип инструмента") }, singleLine = true)
                 OutlinedTextField(material, { material = it }, label = { Text("Материал инструмента") }, singleLine = true)
                 OutlinedTextField(diameter, { diameter = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' } }, label = { Text("Диаметр, мм") }, singleLine = true, keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Decimal))
-                OutlinedTextField(count, { count = it.filter(Char::isDigit) }, label = { Text("Зубья / пластины, шт.") }, singleLine = true, keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Number))
+                OutlinedTextField(
+                    count,
+                    { count = it.filter(Char::isDigit) },
+                    label = { Text(if (insertTool) "Количество пластин, шт." else "Количество зубьев, шт.") },
+                    singleLine = true,
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Number)
+                )
                 OutlinedTextField(grade, { grade = it }, label = { Text("Марка пластин") }, singleLine = true)
                 OutlinedTextField(notes, { notes = it }, label = { Text("Примечание") })
             }
         },
         confirmButton = {
             Button(
-                enabled = name.isNotBlank() && type.isNotBlank(),
+                enabled = name.isNotBlank() && type.isNotBlank() && validNumbers,
                 onClick = {
                     onSave(
                         ToolEntity(
@@ -140,9 +171,9 @@ private fun ToolEditorDialog(
                             name = name.trim(),
                             toolType = type.trim(),
                             toolMaterial = material.trim(),
-                            diameterMm = diameter.replace(',', '.').toDoubleOrNull(),
-                            insertCount = if (type.contains("голов", ignoreCase = true) || type.contains("пласт", ignoreCase = true)) count.toIntOrNull() else null,
-                            cuttingEdges = if (type.contains("голов", ignoreCase = true) || type.contains("пласт", ignoreCase = true)) null else count.toIntOrNull(),
+                            diameterMm = parsedDiameter,
+                            insertCount = if (insertTool) parsedCount else null,
+                            cuttingEdges = if (insertTool) null else parsedCount,
                             insertGrade = grade.trim(),
                             notes = notes.trim()
                         )
