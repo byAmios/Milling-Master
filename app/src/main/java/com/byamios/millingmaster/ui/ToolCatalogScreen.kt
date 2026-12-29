@@ -133,7 +133,8 @@ private fun ToolEditorDialog(
     var count by remember(initial) { mutableStateOf((initial?.insertCount ?: initial?.cuttingEdges)?.toString().orEmpty()) }
     var grade by remember(initial) { mutableStateOf(initial?.insertGrade.orEmpty()) }
     var notes by remember(initial) { mutableStateOf(initial?.notes.orEmpty()) }
-    val insertTool = type.contains("голов", ignoreCase = true) ||
+    val insertTool = initial?.insertCount != null ||
+        type.contains("голов", ignoreCase = true) ||
         type.contains("пласт", ignoreCase = true) ||
         type.contains("корпусн", ignoreCase = true)
     val parsedDiameter = diameter.replace(',', '.').toDoubleOrNull()
