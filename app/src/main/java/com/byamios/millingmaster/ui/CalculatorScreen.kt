@@ -80,7 +80,9 @@ fun CalculatorScreen(padding: PaddingValues) {
     val tool = selectedTool ?: tools.firstOrNull { it.toolMaterial.contains("Р6М5", true) } ?: tools.firstOrNull()
     val diameterValue = diameter.replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() && it > 0.0 }
     val catalogTeeth = tool?.cuttingEdges ?: tool?.insertCount
-    val teeth = teethInput?.toIntOrNull() ?: if (teethInput == null) catalogTeeth else null
+    // null means "use the catalogue value"; an empty string is a deliberate
+    // temporary blank while the user edits the field and must not silently restore it.
+    val teeth = if (teethInput == null) catalogTeeth else teethInput?.toIntOrNull()
     val preset = material?.let { cuttingPreset(it, tool) }
     val diameterFactor = diameterValue?.let { sqrt(it / 16.0).coerceIn(0.5, 1.5) } ?: 1.0
     // Conservative heuristic correction for the selected cooling method.
@@ -116,10 +118,16 @@ fun CalculatorScreen(padding: PaddingValues) {
         else if (is6T13) raw.rpm.coerceAtMost(1600).toDouble()
         else raw.rpm.toDouble()
     }
-    val selectedFeedStep = rawResult?.let { raw ->
-        if (isFu400R) MachineStepSelector.selectFu400Feed(raw.feedMmMin)
-        else if (is6T13) raw.feedMmMin.coerceAtMost(1600.0)
-        else raw.feedMmMin
+    // Feed must be recalculated from the spindle speed actually selected for
+    // this machine. Using rawResult.feedMmMin here would mismatch feed and RPM
+    // whenever the machine forces a lower spindle-speed step.
+    val feedAtSelectedRpm = if (selectedRpmStep != null && teeth != null && recommendedFz != null) {
+        selectedRpmStep * teeth * recommendedFz
+    } else null
+    val selectedFeedStep = feedAtSelectedRpm?.let { feed ->
+        if (isFu400R) MachineStepSelector.selectFu400Feed(feed)
+        else if (is6T13) feed.coerceAtMost(1600.0)
+        else feed
     }
     val result = if (rawResult != null && selectedRpmStep != null && selectedFeedStep != null) {
         rawResult.copy(
@@ -199,7 +207,7 @@ fun CalculatorScreen(padding: PaddingValues) {
                 )
                 OutlinedTextField(
                     value = teethInput ?: catalogTeeth?.toString().orEmpty(),
-                    onValueChange = { teethInput = it.filter(Char::isDigit).ifBlank { null } },
+                    onValueChange = { teethInput = it.filter(Char::isDigit) },
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text("Количество зубьев фрезы") },
                     supportingText = { Text("Для концевой фрезы укажи число режущих зубьев. Значение из карточки инструмента можно изменить.") },
@@ -266,7 +274,7 @@ fun CalculatorScreen(padding: PaddingValues) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Text("КАК РАБОТАЕТ ПОДБОР", color = CalculatorAccent, fontWeight = FontWeight.Bold)
                 Text(
-                    "Vc и fz выбираются автоматически по группе материала, материалу инструмента, диаметру и охлаждению. Обороты и минутная подача пересчитываются по геометрии выбранной фрезы.",
+                    "Vc и fz выбираются как предварительные оценки по распознанной группе материала и типу инструмента. После выбора доступных оборотов подача пересчитывается по фактическим оборотам, числу зубьев и fz.",
                     color = CalculatorMuted,
                     style = MaterialTheme.typography.bodySmall
                 )
