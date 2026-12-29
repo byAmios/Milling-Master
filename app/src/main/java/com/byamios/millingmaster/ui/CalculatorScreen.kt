@@ -168,7 +168,7 @@ fun CalculatorScreen(padding: PaddingValues) {
         diameterValue == null -> "Проверь диаметр: нужно положительное число, например 16."
         effectiveTeeth == null -> "Для выбранной фрезы не задано эффективное число зубьев Zc. Введи его вручную в поле ниже."
         effectiveTeeth <= 0 -> "Эффективное число зубьев Zc должно быть целым числом больше нуля."
-        preset == null -> "Не удалось определить профиль. Проверь группу материала заготовки и укажи Р6М5/Р18 либо точную марку твёрдого сплава/пластин."
+        preset == null -> "Не удалось определить профиль. Проверь материал заготовки и марку режущей части. Для керамики, CBN/эльбора, PCD и неизвестных марок автоподбор пока не задан."
         recommendedVc == null || !recommendedVc.isFinite() || recommendedVc <= 0.0 -> "Не удалось определить скорость резания для выбранного материала."
         recommendedFz == null || !recommendedFz.isFinite() || recommendedFz <= 0.0 -> "Не удалось определить подачу на зуб для выбранной комбинации."
         rawResult == null -> "Расчёт не прошёл проверку входных значений. Проверь диаметр, число зубьев и режим."
@@ -344,11 +344,18 @@ fun CalculatorScreen(padding: PaddingValues) {
 private fun cuttingPreset(material: WorkMaterialEntity, tool: ToolEntity?): CuttingPreset? {
     val materialText = "${material.name} ${material.grade} ${material.groupName}".lowercase()
     val toolMaterialText = "${tool?.toolMaterial.orEmpty()} ${tool?.insertGrade.orEmpty()}".lowercase()
-    val carbide = listOf("твердосплав", "твёрдосплав", "карбид", "пластин", "снп", "смп", "т15к6", "т5к10")
-        .any { toolMaterialText.contains(it) } ||
-        Regex("""\bвк\d*\b""").containsMatchIn(toolMaterialText)
-    val hss = listOf("р6м5", "р18", "быстрореж", "hss", "m2")
-        .any { toolMaterialText.contains(it) }
+    val carbide = listOf(
+        "твердосплав", "твёрдосплав", "твердый сплав", "твёрдый сплав",
+        "карбид", "пластин", "снп", "смп",
+        "т5к10", "т15к6", "т14к8", "тт7к12", "тт20к9", "т30к4", "т5к12в",
+        "вк4", "вк6", "вк8", "вк10", "вк3м", "вк6м", "вк8в"
+    ).any { toolMaterialText.contains(it) } ||
+        Regex("""\bвк\d+[а-яё]*\b""").containsMatchIn(toolMaterialText)
+    val hss = listOf(
+        "р6м5", "10р6м5", "р6м3", "р18", "р9", "р12",
+        "р9ф2к10", "р9м4к8", "р18ф2к5", "р10ф5к5",
+        "быстрореж", "hss", "m2"
+    ).any { toolMaterialText.contains(it) }
     // Never assume an unknown insert/tool material is HSS: that can select
     // a completely inappropriate cutting-speed and feed profile.
     if (!carbide && !hss) return null
