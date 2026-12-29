@@ -17,6 +17,11 @@ Offline Android application for a machinist's reference workflow.
 - Reference information must identify its source and must not present unverified values as safe machine settings
 - Cutter taxonomy, materials and data-entry rules: [docs/TOOL_CATALOG.md](docs/TOOL_CATALOG.md)
 
+## Quick calculator
+The main calculator intentionally asks only for the machine, workpiece material, cutter material, cutter diameter and effective tooth count. It uses broad family-level starting values for R6M5 HSS, R6M5K5 HSS-E, VK8 carbide and T15K6 carbide, then selects the available spindle/feed steps for FU 400 R or 6Т13-29. It does not require ap, ae, overhang or tooth geometry for this quick estimate.
+
+These are averaged preliminary values, not manufacturer cutting data. The quick calculator does not validate cutter geometry, coating, exact alloy/temper, engagement, overhang, power or torque. Check the tool maker's data and machine limits before machining.
+
 ## Safety boundary
 This app is a reference and record-keeping aid. It does not issue unattended, ready-to-run cutting parameters. Any machining data must be checked against the tool manufacturer's documentation, workpiece material specification, machine documentation and competent shop practice before use.
 
