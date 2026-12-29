@@ -74,7 +74,7 @@ object Card86ReferenceTable {
     )
 
     private val alloyGroups = listOf(
-        AlloyGroup(0.80, listOf("БРАЖН101044", "БРОС1010", "АК4", "АК6", "АК8")),
+        AlloyGroup(0.80, listOf("БРАЖН1044", "БРОС1010", "АК4", "АК6", "АК8")),
         AlloyGroup(1.00, listOf("АЛ2", "АЛ4", "АЛ5")),
         AlloyGroup(1.25, listOf("Д1", "Д20", "АЛ9", "Д16")),
         AlloyGroup(1.40, listOf("В93", "В95", "АЛ8", "АЛ19")),
@@ -90,15 +90,19 @@ object Card86ReferenceTable {
         val grade = normalized(workpieceGrade)
         if (grade.isBlank()) return null
         return alloyGroups.firstOrNull { group ->
-            group.grades.any { grade.contains(it) }
+            group.grades.any { grade == normalized(it) }
         }?.factor
     }
 
     fun toolGradeFactor(toolGrade: String): Double? {
-        val grade = normalized(toolGrade)
+        // Require a complete grade token: Р6М5К5 is not the Р6М5 grade
+        // listed in card 86 and must not be accepted by substring matching.
+        val value = toolGrade.uppercase()
+        val r6m5OrR12 = Regex("""(^|[^А-ЯЁA-Z0-9])(Р6М5|Р12)(?=$|[^А-ЯЁA-Z0-9])""")
+        val r6m3 = Regex("""(^|[^А-ЯЁA-Z0-9])Р6М3(?=$|[^А-ЯЁA-Z0-9])""")
         return when {
-            grade.contains("Р6М5") || grade.contains("Р12") -> 1.0
-            grade.contains("Р6М3") -> 0.90
+            r6m5OrR12.containsMatchIn(value) -> 1.0
+            r6m3.containsMatchIn(value) -> 0.90
             else -> null
         }
     }
@@ -195,9 +199,10 @@ object Card86ReferenceTable {
      * use the first printed ratio limit at or above the actual Bf/Bn.
      */
     private fun widthFactor(actualToNormativeRatio: Double): Double? {
-        if (!actualToNormativeRatio.isFinite() || actualToNormativeRatio < 0.20 ||
+        if (!actualToNormativeRatio.isFinite() || actualToNormativeRatio <= 0.0 ||
             actualToNormativeRatio > 3.0
         ) return null
+        if (actualToNormativeRatio <= 0.20) return 1.20
         val limits = listOf(
             0.20 to 1.20,
             0.50 to 1.10,
