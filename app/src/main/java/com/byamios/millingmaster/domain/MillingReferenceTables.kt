@@ -88,10 +88,12 @@ object MillingReferenceTables {
         baseFeedPerTooth: Double,
         overhangToDiameter: Double,
         coarseTeeth: Boolean,
-        slotMilling: Boolean
+        slotMilling: Boolean,
+        minimumFeedPerTooth: Double = 0.02
     ): Double? {
         if (!baseFeedPerTooth.isFinite() || baseFeedPerTooth <= 0.0 ||
-            !overhangToDiameter.isFinite() || overhangToDiameter <= 0.0
+            !overhangToDiameter.isFinite() || overhangToDiameter <= 0.0 ||
+            !minimumFeedPerTooth.isFinite() || minimumFeedPerTooth <= 0.0
         ) return null
         val overhangFactor = when {
             overhangToDiameter <= 2.0 -> 1.0
@@ -101,7 +103,11 @@ object MillingReferenceTables {
         }
         val toothFactor = if (coarseTeeth) 1.0 else 0.7
         val operationFactor = if (slotMilling) 0.8 else 1.0
-        return baseFeedPerTooth * overhangFactor * toothFactor * operationFactor
+        val corrected = baseFeedPerTooth * overhangFactor * toothFactor * operationFactor
+        // Kosovskiy states a minimum recommended Sz of 0.02 mm/tooth for
+        // HSS end mills and 0.03 mm/tooth for carbide end mills. Callers
+        // must pass the appropriate floor for the cutter substrate family.
+        return maxOf(corrected, minimumFeedPerTooth)
     }
 
 }
