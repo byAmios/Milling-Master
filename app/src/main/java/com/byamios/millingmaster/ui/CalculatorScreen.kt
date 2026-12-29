@@ -119,7 +119,7 @@ fun CalculatorScreen(padding: PaddingValues) {
         MillingCalculator.calculate(
             MillingInput(
                 diameterMm = diameterValue,
-                teeth = teeth,
+                effectiveTeeth = teeth,
                 cuttingSpeedMMin = recommendedVc,
                 feedPerToothMm = recommendedFz,
                 axialDepthMm = 1.0,
