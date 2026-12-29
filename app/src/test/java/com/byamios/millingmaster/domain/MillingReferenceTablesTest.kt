@@ -18,6 +18,13 @@ class MillingReferenceTablesTest {
             MillingReferenceTables.aluminiumHssEndMillFeedPerTooth(16.0, 50.0)!!,
             0.0001
         )
+        // Between area rows with a non-monotonic source cell, take the lower
+        // feed from the neighboring rows rather than assuming monotonicity.
+        assertEquals(
+            0.05,
+            MillingReferenceTables.aluminiumHssEndMillFeedPerTooth(8.0, 45.0)!!,
+            0.0001
+        )
         // Between diameters, choose the next smaller diameter column.
         assertEquals(
             0.13,
@@ -29,6 +36,7 @@ class MillingReferenceTablesTest {
     @Test
     fun returnsNullOutsideReferenceTableDomain() {
         assertNull(MillingReferenceTables.aluminiumHssEndMillFeedPerTooth(7.0, 10.0))
+        assertNull(MillingReferenceTables.aluminiumHssEndMillFeedPerTooth(16.0, 4.0))
         assertNull(MillingReferenceTables.aluminiumHssEndMillFeedPerTooth(16.0, 1200.0))
         assertNull(MillingReferenceTables.aluminiumHssEndMillFeedPerTooth(8.0, 80.0))
         assertNull(MillingReferenceTables.aluminiumHssEndMillFeedPerTooth(Double.NaN, 10.0))
