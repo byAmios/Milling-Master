@@ -94,7 +94,7 @@ fun CalculatorScreen(padding: PaddingValues) {
         ?: tools.firstOrNull()
     // Follow the selected tool's catalogue diameter unless the user overrides it.
     val activeDiameterInput = diameterInput.takeIf { diameterInputToolId == tool?.id }
-    val diameterText = activeDiameterInput ?: (tool?.diameterMm?.toString() ?: "16")
+    val diameterText = activeDiameterInput ?: (tool?.diameterMm?.toString() ?: "")
     val diameterValue = diameterText.replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() && it > 0.0 }
     // Insert count is not automatically treated as effective teeth Zc.
     // The operator must enter Zc for a face mill/insert head.
