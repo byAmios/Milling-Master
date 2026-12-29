@@ -75,9 +75,17 @@ fun CalculatorScreen(padding: PaddingValues) {
     var teethInput by remember { mutableStateOf<String?>(null) }
     var coolant by remember { mutableStateOf("Без СОЖ") }
 
-    val machine = selectedMachine ?: machines.firstOrNull { it.name.contains("FU 400 R", true) } ?: machines.firstOrNull()
-    val material = selectedMaterial ?: materials.firstOrNull { it.name.contains("медь", true) } ?: materials.firstOrNull()
-    val tool = selectedTool ?: tools.firstOrNull { it.toolMaterial.contains("Р6М5", true) } ?: tools.firstOrNull()
+    // Resolve selected records against the live database lists: a deleted item
+    // must not remain silently usable through stale Compose state.
+    val machine = selectedMachine?.let { chosen -> machines.firstOrNull { it.id == chosen.id } }
+        ?: machines.firstOrNull { MachineStepSelector.isFu400R(it.name, it.model) }
+        ?: machines.firstOrNull()
+    val material = selectedMaterial?.let { chosen -> materials.firstOrNull { it.id == chosen.id } }
+        ?: materials.firstOrNull { it.name.contains("медь", true) }
+        ?: materials.firstOrNull()
+    val tool = selectedTool?.let { chosen -> tools.firstOrNull { it.id == chosen.id } }
+        ?: tools.firstOrNull { it.toolMaterial.contains("Р6М5", true) }
+        ?: tools.firstOrNull()
     val diameterValue = diameter.replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() && it > 0.0 }
     val catalogTeeth = tool?.cuttingEdges ?: tool?.insertCount
     // null means "use the catalogue value"; an empty string is a deliberate
@@ -96,9 +104,11 @@ fun CalculatorScreen(padding: PaddingValues) {
     }
     val operationFactor = 0.70 // Conservative default assumes a demanding full-width engagement.
     val recommendedVc = preset?.vc?.times(coolantFactor)
-    val recommendedFz = preset?.fzAt16?.times(diameterFactor)?.times(operationFactor)?.times(coolantFactor)
-    val isFu400R = machine?.name?.contains("FU 400 R", true) == true
-    val is6T13 = machine?.name?.contains("6Т13-29", true) == true
+    // Coolant may justify a conservative cutting-speed correction in this
+    // heuristic profile, but it does not universally change chip load per tooth.
+    val recommendedFz = preset?.fzAt16?.times(diameterFactor)?.times(operationFactor)
+    val isFu400R = MachineStepSelector.isFu400R(machine?.name, machine?.model)
+    val is6T13 = MachineStepSelector.is6T13_29(machine?.name, machine?.model)
     val rawResult = if (diameterValue != null && teeth != null && teeth > 0 &&
         recommendedVc != null && recommendedFz != null
     ) {
@@ -114,9 +124,11 @@ fun CalculatorScreen(padding: PaddingValues) {
         )
     } else null
     val selectedRpmStep = rawResult?.let { raw ->
-        if (isFu400R) MachineStepSelector.selectFu400Rpm(raw.rpmExact)
-        else if (is6T13) raw.rpm.coerceAtMost(1600).toDouble()
-        else raw.rpm.toDouble()
+        when {
+            isFu400R -> MachineStepSelector.selectFu400Rpm(raw.rpmExact)
+            is6T13 -> MachineStepSelector.select6T13Rpm(raw.rpmExact)
+            else -> raw.rpmExact
+        }
     }
     // Feed must be recalculated from the spindle speed actually selected for
     // this machine. Using rawResult.feedMmMin here would mismatch feed and RPM
@@ -125,20 +137,22 @@ fun CalculatorScreen(padding: PaddingValues) {
         selectedRpmStep * teeth * recommendedFz
     } else null
     val selectedFeedStep = feedAtSelectedRpm?.let { feed ->
-        if (isFu400R) MachineStepSelector.selectFu400Feed(feed)
-        else if (is6T13) feed.coerceAtMost(1600.0)
-        else feed
+        when {
+            isFu400R -> MachineStepSelector.selectFu400Feed(feed)
+            is6T13 -> MachineStepSelector.select6T13Feed(feed)
+            else -> feed
+        }
     }
     val result = if (rawResult != null && selectedRpmStep != null && selectedFeedStep != null) {
         rawResult.copy(
-            rpm = selectedRpmStep.toInt(),
+            rpm = selectedRpmStep,
             actualCuttingSpeedMMin = PI * (diameterValue ?: 1.0) * selectedRpmStep / 1000.0,
             feedMmMin = selectedFeedStep
         )
     } else null
     val machineLimited = rawResult != null && result != null &&
-        (rawResult.rpmExact > (selectedRpmStep ?: 0.0) || rawResult.feedMmMin > (selectedFeedStep ?: 0.0))
-    val belowMachineMinimum = isFu400R && rawResult != null &&
+        (rawResult.rpmExact > (selectedRpmStep ?: 0.0) || (feedAtSelectedRpm ?: 0.0) > (selectedFeedStep ?: 0.0))
+    val belowMachineMinimum = (isFu400R || is6T13) && rawResult != null &&
         (selectedRpmStep == null || selectedFeedStep == null)
     val calculationIssue = when {
         machine == null -> "Добавь станок в каталоге «Станки»."
@@ -150,8 +164,8 @@ fun CalculatorScreen(padding: PaddingValues) {
         recommendedVc == null || !recommendedVc.isFinite() || recommendedVc <= 0.0 -> "Не удалось определить скорость резания для выбранного материала."
         recommendedFz == null || !recommendedFz.isFinite() || recommendedFz <= 0.0 -> "Не удалось определить подачу на зуб для выбранной комбинации."
         rawResult == null -> "Расчёт не прошёл проверку входных значений. Проверь диаметр, число зубьев и режим."
-        isFu400R && selectedRpmStep == null -> "Расчётные обороты ниже минимальной ступени FU 400 R — 28 об/мин. Подбор не будет завышать обороты автоматически."
-        isFu400R && selectedFeedStep == null -> "Расчётная подача ниже минимальной ступени FU 400 R — 16 мм/мин. Подбор не будет завышать подачу автоматически."
+        (isFu400R || is6T13) && selectedRpmStep == null -> "Расчётные обороты ниже минимальной ступени ${if (is6T13) "6Т13-29 — 31,5" else "FU 400 R — 28"} об/мин. Подбор не будет завышать обороты автоматически."
+        (isFu400R || is6T13) && selectedFeedStep == null -> "Расчётная подача ниже минимальной ступени ${if (is6T13) "6Т13-29 — 12,5" else "FU 400 R — 16"} мм/мин. Подбор не будет завышать подачу автоматически."
         result == null -> "Для выбранного станка не удалось сформировать допустимый режим. Проверь его ограничения."
         else -> null
     }
@@ -180,6 +194,9 @@ fun CalculatorScreen(padding: PaddingValues) {
                 )
                 machine?.notes?.takeIf { it.isNotBlank() }?.let {
                     Text(it, color = CalculatorMuted, style = MaterialTheme.typography.bodySmall)
+                }
+                if (is6T13) {
+                    Text("Ступени подачи в расчёте применяются для X/Y. Для оси Z точный ряд ступеней пока не задан.", color = CalculatorAccent, style = MaterialTheme.typography.bodySmall)
                 }
                 Text("ЧТО ОБРАБАТЫВАЕМ", color = CalculatorAccent, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                 Selector(
@@ -247,6 +264,7 @@ fun CalculatorScreen(padding: PaddingValues) {
                     }
                     Text(preset.sourceLabel, color = CalculatorMuted, style = MaterialTheme.typography.bodySmall)
                     Text(preset.note, color = CalculatorMuted, style = MaterialTheme.typography.bodySmall)
+                    Text("Поправка охлаждения применяется только к Vc. Она является ориентировочной настройкой приложения, а не универсальным правилом производителя; fz от переключателя СОЖ не меняется.", color = CalculatorMuted, style = MaterialTheme.typography.bodySmall)
                 }
             }
         } else {
