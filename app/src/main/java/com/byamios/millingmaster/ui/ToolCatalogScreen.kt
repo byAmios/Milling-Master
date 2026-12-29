@@ -160,7 +160,8 @@ private fun ToolEditorDialog(
                             toolType = type.trim(),
                             toolMaterial = material.trim(),
                             diameterMm = diameter.replace(',', '.').toDoubleOrNull(),
-                            insertCount = count.toIntOrNull(),
+                            insertCount = if (type.contains("голов", ignoreCase = true) || type.contains("пласт", ignoreCase = true)) count.toIntOrNull() else null,
+                            cuttingEdges = if (type.contains("голов", ignoreCase = true) || type.contains("пласт", ignoreCase = true)) null else count.toIntOrNull(),
                             insertGrade = grade.trim(),
                             notes = notes.trim()
                         )
