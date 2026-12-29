@@ -46,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.byamios.millingmaster.ui.ToolCatalogScreen
 
 private val Ink = Color(0xFF101418)
 private val Panel = Color(0xFF1B2228)
@@ -116,7 +117,7 @@ private fun MillingMasterApp() {
             when (selected) {
                 0 -> HomeScreen(padding) { selected = it }
                 1 -> SimpleListScreen(padding, "Ваши станки", listOf("FSS 400R", "6Т13-29"), "Паспортные ограничения здесь не задаются.")
-                2 -> SimpleListScreen(padding, "Каталог инструмента", listOf("Концевые фрезы · Р6М5", "Дисковые фрезы · Р6М5", "Торцевая головка · Ø200 · 12 пластин", "Торцевая головка · Ø100 · 8 пластин"), "Характеристики можно будет редактировать и дополнять.")
+                2 -> ToolCatalogScreen(padding)
                 3 -> SimpleListScreen(padding, "Материалы", listOf("Сталь", "Чугун", "Медь", "Бронза", "Алюминий"), "Марки и свойства будут добавляться в карточках материалов.")
                 else -> SimpleListScreen(padding, "Разделы", listOf("Справочник режимов и источников", "История операций", "Резервное копирование", "Настройки"), "Справочные данные не являются готовым разрешением на запуск обработки.")
             }
