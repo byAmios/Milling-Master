@@ -287,7 +287,11 @@ fun CalculatorScreen(padding: PaddingValues) {
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
 
                     Text(
-                        "Фактические значения после выбора ступеней",
+                        if (hasConfirmedStepTables) {
+                            "Фактические значения после выбора ступеней"
+                        } else {
+                            "Расчётные значения по заданному профилю"
+                        },
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -305,7 +309,7 @@ fun CalculatorScreen(padding: PaddingValues) {
                     }
 
                     Text(
-                        "Базовый профиль: Vc ${preset.cuttingSpeedMMin.formatNumber()} м/мин  ·  fz ${preset.feedPerToothMm.formatPerTooth()} мм/зуб",
+                        "Профиль: ${preset.workpieceLabel} · ${preset.cutterLabel}. База: Vc ${preset.cuttingSpeedMMin.formatNumber()} м/мин · fz ${preset.feedPerToothMm.formatPerTooth()} мм/зуб",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
