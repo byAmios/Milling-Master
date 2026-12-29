@@ -41,7 +41,7 @@ import com.byamios.millingmaster.data.MachineEntity
 import com.byamios.millingmaster.data.MillingDatabaseProvider
 import com.byamios.millingmaster.data.ToolEntity
 import com.byamios.millingmaster.data.WorkMaterialEntity
-import com.byamios.millingmaster.domain.MillingCalculator
+import com.byamios.millingmaster.domain.MillingOperatingPointSelector
 import com.byamios.millingmaster.domain.MillingFeedSelector
 import com.byamios.millingmaster.domain.MillingInput
 import com.byamios.millingmaster.domain.MillingReferenceTables
@@ -49,7 +49,6 @@ import com.byamios.millingmaster.domain.EndMillWorkpieceFamily
 import com.byamios.millingmaster.domain.EndMillSubstrate
 import com.byamios.millingmaster.domain.MachineStepSelector
 import java.util.Locale
-import kotlin.math.PI
 
 private val CalculatorPanel = Color(0xFF1B2228)
 private val CalculatorAccent = Color(0xFFFF9B42)
@@ -350,58 +349,56 @@ fun CalculatorScreen(padding: PaddingValues) {
     }
     val isFu400R = MachineStepSelector.isFu400R(machine?.name, machine?.model)
     val is6T13 = MachineStepSelector.is6T13_29(machine?.name, machine?.model)
-    val rawResult = if (diameterValue != null && effectiveTeeth != null && effectiveTeeth > 0 &&
-        recommendedVc != null && recommendedFz != null
+    val machineRpmSteps = when {
+        isFu400R -> MachineStepSelector.fu400RpmSteps
+        is6T13 -> MachineStepSelector.machine6T13RpmSteps
+        else -> null
+    }
+    val machineFeedSteps = when {
+        isFu400R -> MachineStepSelector.fu400FeedSteps
+        is6T13 && feedAxis == "X/Y" -> MachineStepSelector.machine6T13FeedSteps
+        else -> null
+    }
+    val millingInput = if (
+        diameterValue != null && effectiveTeeth != null && effectiveTeeth > 0 &&
+            recommendedVc != null && recommendedFz != null
     ) {
-        MillingCalculator.calculate(
-            MillingInput(
-                diameterMm = diameterValue,
-                effectiveTeeth = effectiveTeeth,
-                cuttingSpeedMMin = recommendedVc,
-                feedPerToothMm = recommendedFz
-            )
+        MillingInput(
+            diameterMm = diameterValue,
+            effectiveTeeth = effectiveTeeth,
+            cuttingSpeedMMin = recommendedVc,
+            feedPerToothMm = recommendedFz
         )
     } else null
-    val selectedRpmStep = rawResult?.let { raw ->
-        when {
-            isFu400R -> MachineStepSelector.selectFu400Rpm(raw.rpmExact)
-            is6T13 -> MachineStepSelector.select6T13Rpm(raw.rpmExact)
-            else -> raw.rpmExact
-        }
+    val operatingPoint = millingInput?.let { input ->
+        MillingOperatingPointSelector.select(
+            input = input,
+            spindleRpmSteps = machineRpmSteps,
+            feedMmMinSteps = machineFeedSteps
+        )
     }
-    // Feed must be recalculated from the spindle speed actually selected for
-    // this machine. Using rawResult.feedMmMin here would mismatch feed and RPM
-    // whenever the machine forces a lower spindle-speed step.
-    val feedAtSelectedRpm = if (selectedRpmStep != null && effectiveTeeth != null && recommendedFz != null) {
-        selectedRpmStep * effectiveTeeth * recommendedFz
-    } else null
-    val selectedFeedStep = if ((is6T13 && feedAxis == "Z") ||
+    val rawResult = operatingPoint?.theoreticalResult
+    val selectedRpmStep = operatingPoint?.selectedSpindleRpm
+    val selectedFeedStep = if (
+        (is6T13 && feedAxis == "Z") ||
         (isEndMill && operationType == "Вертикальное врезание" && !manualMode) ||
-        geometryInputIssue != null || (referenceFzIssue != null && referenceTable != null && !manualMode && !table628Mode)
+        geometryInputIssue != null ||
+        (referenceFzIssue != null && referenceTable != null && !manualMode && !table628Mode)
     ) {
         null
     } else {
-        feedAtSelectedRpm?.let { feed ->
-            when {
-                isFu400R -> MachineStepSelector.selectFu400Feed(feed)
-                is6T13 -> MachineStepSelector.select6T13Feed(feed)
-                else -> feed
-            }
-        }
+        operatingPoint?.selectedResult?.feedMmMin
     }
-    val result = if (rawResult != null && selectedRpmStep != null && selectedFeedStep != null) {
-        rawResult.copy(
-            rpm = selectedRpmStep,
-            actualCuttingSpeedMMin = PI * (diameterValue ?: 1.0) * selectedRpmStep / 1000.0,
-            feedMmMin = selectedFeedStep
-        )
+    // A calculation without a selected machine is not a usable operating point.
+    val result = if (machine != null && selectedFeedStep != null) {
+        operatingPoint?.selectedResult
     } else null
-    val machineLimited = rawResult != null && result != null &&
-        (rawResult.rpmExact > (selectedRpmStep ?: 0.0) || (feedAtSelectedRpm ?: 0.0) > (selectedFeedStep ?: 0.0))
+    val machineLimited = operatingPoint?.machineLimited == true
     val belowMachineMinimum = (isFu400R || is6T13) && rawResult != null &&
         geometryInputIssue == null &&
         !(isEndMill && operationType == "Вертикальное врезание" && !manualMode) &&
-        (selectedRpmStep == null || (selectedFeedStep == null && !(is6T13 && feedAxis == "Z")) )
+        (selectedRpmStep == null || (selectedFeedStep == null && !(is6T13 && feedAxis == "Z")))
+
     val calculationIssue = when {
         machine == null -> "Добавь станок в каталоге «Станки»."
         geometryInputIssue != null -> geometryInputIssue
