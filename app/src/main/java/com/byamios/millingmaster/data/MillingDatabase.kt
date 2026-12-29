@@ -39,7 +39,8 @@ data class WorkMaterialEntity(
     val name: String,
     val grade: String = "",
     val groupName: String = "",
-    val notes: String = ""
+    val notes: String = "",
+    val hardnessHB: Int? = null
 )
 
 @Dao
@@ -120,7 +121,7 @@ interface WorkMaterialDao {
         ToolEntity::class,
         WorkMaterialEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class MillingDatabase : RoomDatabase() {
