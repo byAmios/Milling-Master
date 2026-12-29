@@ -4,10 +4,9 @@ package com.byamios.millingmaster.domain
  * Tabulated reference values copied from V. L. Kosovskiy,
  * "Справочник фрезеровщика", 4th ed., 2001, table 6.26.
  *
- * The table is for HSS end mills cutting aluminium alloys.
- * Rows are the product ap*ae (mm²); columns are cutter diameter (mm).
- * For values between rows/columns, the lookup deliberately chooses the
- * next larger ap*ae row and next smaller diameter column.
+ * Includes end-mill tooth-feed tables 6.24 (cast iron) and 6.26
+ * (aluminium alloys), Kosovskiy, 4th ed., 2001.
+ * Rows are the product ap*ae (mm²); diameter column 36 represents D=36..63 mm.
  */
 object MillingReferenceTables {
     private data class AluminiumHssFeedRow(
@@ -15,7 +14,7 @@ object MillingReferenceTables {
         val feedsByDiameter: List<Double?>
     )
 
-    private val aluminiumDiameters = listOf(8.0, 12.0, 16.0, 20.0, 25.0, 32.0, 63.0)
+    private val aluminiumDiameters = listOf(8.0, 12.0, 16.0, 20.0, 25.0, 32.0, 36.0)
 
     private val castIronDiameters = listOf(8.0, 10.0, 12.0, 16.0, 20.0, 25.0, 32.0, 36.0)
 
@@ -70,10 +69,11 @@ object MillingReferenceTables {
         diameterMm: Double,
         areaProductMm2: Double,
         diameters: List<Double>,
-        rows: List<AluminiumHssFeedRow>
+        rows: List<AluminiumHssFeedRow>,
+        maximumDiameterMm: Double = diameters.last()
     ): Double? {
         if (!diameterMm.isFinite() || diameterMm < diameters.first() ||
-            diameterMm > diameters.last()
+            diameterMm > maximumDiameterMm
         ) return null
         if (!areaProductMm2.isFinite() || areaProductMm2 < rows.first().areaProductMm2 ||
             areaProductMm2 > rows.last().areaProductMm2
@@ -98,7 +98,8 @@ object MillingReferenceTables {
         diameterMm,
         areaProductMm2,
         aluminiumDiameters,
-        aluminiumHssFeedRows
+        aluminiumHssFeedRows,
+        maximumDiameterMm = 63.0
     )
 
     /** Kosovskiy, 2001, table 6.24: HSS or carbide end mills on cast iron. */
@@ -109,6 +110,7 @@ object MillingReferenceTables {
         diameterMm,
         areaProductMm2,
         castIronDiameters,
-        castIronFeedRows
+        castIronFeedRows,
+        maximumDiameterMm = 63.0
     )
 }
