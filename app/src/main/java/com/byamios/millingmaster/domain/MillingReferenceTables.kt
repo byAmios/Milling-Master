@@ -158,6 +158,115 @@ object MillingReferenceTables {
         maximumDiameterMm = 63.0
     )
 
+
+    private data class HssSteelSpeedRow(
+        val depthToDiameter: Double,
+        val speedsByFeed: List<Double>
+    )
+
+    private val hssSteelFeedColumns = listOf(0.02, 0.04, 0.06, 0.08, 0.10, 0.16, 0.20, 0.25)
+
+    // Kosovskiy, 2001, table 6.28: base Vc for HSS end mills,
+    // construction steels, reference tool life T=40...60 min.
+    private val hssSteelSpeedRows = listOf(
+        HssSteelSpeedRow(0.10, listOf(54.0, 47.0, 43.0, 41.0, 39.0, 35.0, 34.0, 32.0)),
+        HssSteelSpeedRow(0.25, listOf(44.0, 38.0, 35.0, 33.0, 32.0, 29.0, 28.0, 26.0)),
+        HssSteelSpeedRow(0.50, listOf(38.0, 33.0, 30.0, 29.0, 27.0, 25.0, 24.0, 23.0)),
+        HssSteelSpeedRow(0.75, listOf(34.0, 30.0, 28.0, 26.0, 25.0, 23.0, 22.0, 21.0)),
+        HssSteelSpeedRow(1.00, listOf(26.0, 22.0, 21.0, 20.0, 19.0, 17.0, 16.0, 16.0))
+    )
+
+    /**
+     * Conservative lookup of base Vc from table 6.28.
+     * For intermediate t/D and fz, the minimum of the surrounding cells
+     * is selected. Values outside the printed table are not extrapolated.
+     */
+    fun hssEndMillStructuralSteelBaseVc(
+        depthToDiameter: Double,
+        feedPerTooth: Double
+    ): Double? {
+        if (!depthToDiameter.isFinite() || !feedPerTooth.isFinite()) return null
+        if (depthToDiameter !in hssSteelSpeedRows.first().depthToDiameter..hssSteelSpeedRows.last().depthToDiameter) return null
+        if (feedPerTooth !in hssSteelFeedColumns.first()..hssSteelFeedColumns.last()) return null
+
+        val exactRow = hssSteelSpeedRows.firstOrNull { it.depthToDiameter == depthToDiameter }
+        val exactColumn = hssSteelFeedColumns.indexOf(feedPerTooth)
+        if (exactRow != null && exactColumn >= 0) return exactRow.speedsByFeed[exactColumn]
+
+        val lowerRow = hssSteelSpeedRows.lastOrNull { it.depthToDiameter < depthToDiameter }
+        val upperRow = hssSteelSpeedRows.firstOrNull { it.depthToDiameter > depthToDiameter }
+        val lowerColumnIndex = hssSteelFeedColumns.indexOfLast { it < feedPerTooth }
+        val upperColumnIndex = hssSteelFeedColumns.indexOfFirst { it > feedPerTooth }
+
+        val rowCandidates = when {
+            exactRow != null -> listOf(exactRow)
+            lowerRow != null && upperRow != null -> listOf(lowerRow, upperRow)
+            else -> return null
+        }
+        val columnCandidates = when {
+            exactColumn >= 0 -> listOf(exactColumn)
+            lowerColumnIndex >= 0 && upperColumnIndex >= 0 -> listOf(lowerColumnIndex, upperColumnIndex)
+            else -> return null
+        }
+        return rowCandidates.flatMap { row -> columnCandidates.map { row.speedsByFeed[it] } }.minOrNull()
+    }
+
+    /**
+     * Corrects table 6.28 base Vc for steel group, hardness, surface crust,
+     * cutter diameter and desired tool life.
+     *
+     * HB is the measured Brinell hardness number. The handbook hardness row
+     * is expressed in MPa; 1 HB is converted using 9.80665 MPa.
+     * For intermediate hardness the lower (more conservative) Kv2 is used.
+     */
+    fun correctHssStructuralSteelVc(
+        baseVc: Double,
+        steelGroupFactor: Double,
+        hardnessHB: Int,
+        surfaceHasCrust: Boolean,
+        cutterDiameterMm: Double,
+        toolLifeMinutes: Int
+    ): Double? {
+        if (!baseVc.isFinite() || baseVc <= 0.0 ||
+            steelGroupFactor !in listOf(0.5, 0.6, 0.7, 0.8, 1.0) ||
+            hardnessHB <= 0 ||
+            !cutterDiameterMm.isFinite()
+        ) return null
+
+        val hardnessMpa = hardnessHB * 9.80665
+        val hardnessPoints = listOf(1400.0, 1700.0, 2030.0, 2250.0, 2600.0, 2800.0, 3150.0)
+        val hardnessFactors = listOf(1.5, 1.2, 1.0, 0.9, 0.7, 0.6, 0.5)
+        if (hardnessMpa < hardnessPoints.first() || hardnessMpa > hardnessPoints.last()) return null
+        val exactHardnessIndex = hardnessPoints.indexOf(hardnessMpa)
+        val hardnessFactor = if (exactHardnessIndex >= 0) {
+            hardnessFactors[exactHardnessIndex]
+        } else {
+            val lowerIndex = hardnessPoints.indexOfLast { it < hardnessMpa }
+            val upperIndex = hardnessPoints.indexOfFirst { it > hardnessMpa }
+            if (lowerIndex < 0 || upperIndex < 0) return null
+            minOf(hardnessFactors[lowerIndex], hardnessFactors[upperIndex])
+        }
+
+        val diameterFactor = when {
+            cutterDiameterMm in 4.0..5.0 -> 0.85
+            cutterDiameterMm in 6.0..31.0 -> 1.0
+            cutterDiameterMm in 32.0..36.0 -> 1.1
+            else -> return null
+        }
+        val lifeFactor = when (toolLifeMinutes) {
+            20 -> 1.6
+            35 -> 1.25
+            60 -> 1.0
+            100 -> 0.8
+            150 -> 0.7
+            200 -> 0.6
+            300 -> 0.5
+            else -> return null
+        }
+        val surfaceFactor = if (surfaceHasCrust) 0.8 else 1.0
+        return baseVc * steelGroupFactor * hardnessFactor * surfaceFactor * diameterFactor * lifeFactor
+    }
+
     /**
      * Applies the correction factors printed beside Kosovskiy's tables
      * 6.24–6.26. This is applied only after a supported table lookup.
