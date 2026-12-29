@@ -6,6 +6,58 @@ import org.junit.Test
 
 class MillingReferenceTablesTest {
     @Test
+    fun returnsTable623LimitsByWorkpieceAndCutterSubstrate() {
+        assertEquals(
+            65.0,
+            MillingReferenceTables.maximumEndMillAreaProduct(
+                8.0,
+                EndMillWorkpieceFamily.STRUCTURAL_STEEL_OR_CAST_IRON,
+                EndMillSubstrate.HSS
+            )!!,
+            0.0
+        )
+        assertNull(
+            MillingReferenceTables.maximumEndMillAreaProduct(
+                8.0,
+                EndMillWorkpieceFamily.STRUCTURAL_STEEL_OR_CAST_IRON,
+                EndMillSubstrate.CARBIDE
+            )
+        )
+        assertEquals(
+            140.0,
+            MillingReferenceTables.maximumEndMillAreaProduct(
+                16.0,
+                EndMillWorkpieceFamily.STRUCTURAL_STEEL_OR_CAST_IRON,
+                EndMillSubstrate.CARBIDE
+            )!!,
+            0.0
+        )
+        assertEquals(
+            1000.0,
+            MillingReferenceTables.maximumEndMillAreaProduct(
+                63.0,
+                EndMillWorkpieceFamily.ALUМINIUM_ALLOY,
+                EndMillSubstrate.HSS
+            )!!,
+            0.0
+        )
+        assertNull(
+            MillingReferenceTables.maximumEndMillAreaProduct(
+                16.0,
+                EndMillWorkpieceFamily.ALUМINIUM_ALLOY,
+                EndMillSubstrate.CARBIDE
+            )
+        )
+        assertNull(
+            MillingReferenceTables.maximumEndMillAreaProduct(
+                64.0,
+                EndMillWorkpieceFamily.ALUМINIUM_ALLOY,
+                EndMillSubstrate.HSS
+            )
+        )
+    }
+
+    @Test
     fun selectsConservativeHssAluminiumFeedFromTable626() {
         assertEquals(
             0.19,
