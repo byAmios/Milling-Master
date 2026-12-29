@@ -47,6 +47,30 @@ class QuickMillingPresetTest {
     }
 
     @Test
+    fun supportsStainlessAndCastIronProfiles() {
+        assertEquals(
+            12.0,
+            QuickMillingPresetSelector.select("Нержавеющая сталь 12Х18Н10Т", "Р6М5")!!.cuttingSpeedMMin,
+            0.0
+        )
+        assertEquals(
+            60.0,
+            QuickMillingPresetSelector.select("Нержавеющая сталь", "ВК8")!!.cuttingSpeedMMin,
+            0.0
+        )
+        assertEquals(
+            18.0,
+            QuickMillingPresetSelector.select("Чугун СЧ20", "Р6М5")!!.cuttingSpeedMMin,
+            0.0
+        )
+        assertEquals(
+            80.0,
+            QuickMillingPresetSelector.select("Чугун", "Т15К6")!!.cuttingSpeedMMin,
+            0.0
+        )
+    }
+
+    @Test
     fun returnsNoPresetForUnknownMaterialOrCutterMaterial() {
         assertNull(QuickMillingPresetSelector.select("Титан ВТ6", "Р6М5"))
         assertNull(QuickMillingPresetSelector.select("Сталь 45", "Неизвестная марка"))
