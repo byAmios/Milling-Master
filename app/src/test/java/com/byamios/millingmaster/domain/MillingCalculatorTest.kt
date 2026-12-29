@@ -18,7 +18,7 @@ class MillingCalculatorTest {
             )
         )!!
 
-        assertEquals(557, result.rpm)
+        assertEquals(557.042, result.rpm, 0.01)
         assertEquals(83.55, result.feedMmMin, 0.02)
         assertEquals(27.98, result.actualCuttingSpeedMMin, 0.02)
         assertEquals(1336.8, result.theoreticalRemovalMm3Min, 0.2)
