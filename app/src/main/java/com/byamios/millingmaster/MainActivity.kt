@@ -162,7 +162,7 @@ private fun HomeScreen(padding: PaddingValues, navigate: (Int) -> Unit) {
         item {
             Column {
                 Text("Рабочее пространство", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text("Справочник и учёт фрезерных операций", color = Muted)
+                Text("Офлайн-каталоги и справочные материалы", color = Muted)
             }
         }
         item {
