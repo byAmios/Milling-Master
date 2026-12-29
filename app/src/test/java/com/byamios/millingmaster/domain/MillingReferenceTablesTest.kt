@@ -34,11 +34,35 @@ class MillingReferenceTablesTest {
     }
 
     @Test
+    fun selectsCastIronFeedFromTable624() {
+        assertEquals(
+            0.12,
+            MillingReferenceTables.castIronEndMillFeedPerTooth(16.0, 5.0)!!,
+            0.0001
+        )
+        // Between ap*ae=30 and 40, choose the lower of adjacent values.
+        assertEquals(
+            0.06,
+            MillingReferenceTables.castIronEndMillFeedPerTooth(12.0, 35.0)!!,
+            0.0001
+        )
+        // The D=8, ap*ae=50 cell is blank in table 6.24.
+        assertNull(MillingReferenceTables.castIronEndMillFeedPerTooth(8.0, 50.0))
+        assertEquals(
+            0.04,
+            MillingReferenceTables.castIronEndMillFeedPerTooth(10.0, 50.0)!!,
+            0.0001
+        )
+    }
+
+    @Test
     fun returnsNullOutsideReferenceTableDomain() {
         assertNull(MillingReferenceTables.aluminiumHssEndMillFeedPerTooth(7.0, 10.0))
         assertNull(MillingReferenceTables.aluminiumHssEndMillFeedPerTooth(16.0, 4.0))
         assertNull(MillingReferenceTables.aluminiumHssEndMillFeedPerTooth(16.0, 1200.0))
-        assertNull(MillingReferenceTables.aluminiumHssEndMillFeedPerTooth(8.0, 80.0))
+        // At D=8, the 65 mm² cell exists but the adjacent 80 mm² cell is
+        // blank. The lookup must not bridge that missing reference value.
+        assertNull(MillingReferenceTables.aluminiumHssEndMillFeedPerTooth(8.0, 75.0))
         assertNull(MillingReferenceTables.aluminiumHssEndMillFeedPerTooth(Double.NaN, 10.0))
     }
 }
