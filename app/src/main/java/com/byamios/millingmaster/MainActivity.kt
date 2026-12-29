@@ -47,6 +47,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -96,7 +98,8 @@ class MainActivity : ComponentActivity() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MillingMasterApp() {
-    var selected by remember { mutableIntStateOf(0) }
+    var selected by rememberSaveable { mutableIntStateOf(0) }
+    val saveableStateHolder = rememberSaveableStateHolder()
     val sectionTitle = listOf(
         "Калькулятор",
         "Станки",
@@ -189,14 +192,16 @@ private fun MillingMasterApp() {
                 }
             }
         ) { padding ->
-            when (selected) {
-                0 -> CalculatorScreen(padding)
-                1 -> MachineCatalogScreen(padding)
-                2 -> ToolCatalogScreen(padding)
-                3 -> MaterialCatalogScreen(padding)
-                4 -> MoreScreen(padding) { selected = it }
-                5 -> ReferenceScreen(padding)
-                6 -> BackupScreen(padding)
+            saveableStateHolder.SaveableStateProvider(selected) {
+                when (selected) {
+                    0 -> CalculatorScreen(padding)
+                    1 -> MachineCatalogScreen(padding)
+                    2 -> ToolCatalogScreen(padding)
+                    3 -> MaterialCatalogScreen(padding)
+                    4 -> MoreScreen(padding) { selected = it }
+                    5 -> ReferenceScreen(padding)
+                    6 -> BackupScreen(padding)
+                }
             }
         }
     }
