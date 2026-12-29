@@ -11,7 +11,7 @@ class MillingReferenceTablesTest {
             65.0,
             MillingReferenceTables.maximumEndMillAreaProduct(
                 8.0,
-                EndMillWorkpieceFamily.STRUCTURAL_STEEL_OR_CAST_IRON,
+                EndMillWorkpieceFamily.STRUCTURAL_STEEL,
                 EndMillSubstrate.HSS
             )!!,
             0.0
@@ -19,7 +19,7 @@ class MillingReferenceTablesTest {
         assertNull(
             MillingReferenceTables.maximumEndMillAreaProduct(
                 8.0,
-                EndMillWorkpieceFamily.STRUCTURAL_STEEL_OR_CAST_IRON,
+                EndMillWorkpieceFamily.STRUCTURAL_STEEL,
                 EndMillSubstrate.CARBIDE
             )
         )
@@ -27,7 +27,7 @@ class MillingReferenceTablesTest {
             140.0,
             MillingReferenceTables.maximumEndMillAreaProduct(
                 16.0,
-                EndMillWorkpieceFamily.STRUCTURAL_STEEL_OR_CAST_IRON,
+                EndMillWorkpieceFamily.STRUCTURAL_STEEL,
                 EndMillSubstrate.CARBIDE
             )!!,
             0.0
@@ -77,20 +77,20 @@ class MillingReferenceTablesTest {
             MillingReferenceTables.aluminiumHssEndMillFeedPerTooth(8.0, 45.0)!!,
             0.0001
         )
-        // The printed table has values at D=8 and D=12 for ap×ae=65;
-        // the corresponding D=8 and D=12 cells are blank at ap×ae=80.
+        // The D=8 and D=12 cells are blank at ap×ae=65; at 80 the
+        // corresponding cells are 0.03 and 0.06 mm/tooth.
+        assertNull(MillingReferenceTables.aluminiumHssEndMillFeedPerTooth(8.0, 65.0))
+        assertNull(MillingReferenceTables.aluminiumHssEndMillFeedPerTooth(12.0, 65.0))
         assertEquals(
             0.03,
-            MillingReferenceTables.aluminiumHssEndMillFeedPerTooth(8.0, 65.0)!!,
+            MillingReferenceTables.aluminiumHssEndMillFeedPerTooth(8.0, 80.0)!!,
             0.0001
         )
         assertEquals(
             0.06,
-            MillingReferenceTables.aluminiumHssEndMillFeedPerTooth(12.0, 65.0)!!,
+            MillingReferenceTables.aluminiumHssEndMillFeedPerTooth(12.0, 80.0)!!,
             0.0001
         )
-        assertNull(MillingReferenceTables.aluminiumHssEndMillFeedPerTooth(8.0, 80.0))
-        assertNull(MillingReferenceTables.aluminiumHssEndMillFeedPerTooth(12.0, 80.0))
         // Restored the D=12 cell at 140 mm².
         assertEquals(
             0.04,
@@ -228,6 +228,29 @@ class MillingReferenceTablesTest {
         assertNull(MillingReferenceTables.correctHssStructuralSteelVc(
             50.0, 1.0, 207, false, 40.0, 60
         ))
+        assertNull(MillingReferenceTables.correctHssStructuralSteelVc(
+            50.0, 1.0, 207, false, 9.0, 60
+        ))
+        assertNull(MillingReferenceTables.correctHssStructuralSteelVc(
+            50.0, 1.0, 207, false, 14.0, 60
+        ))
+        assertNull(MillingReferenceTables.correctHssStructuralSteelVc(
+            50.0, 1.0, 207, false, 28.0, 60
+        ))
+        assertEquals(
+            50.0,
+            MillingReferenceTables.correctHssStructuralSteelVc(
+                50.0, 1.0, 207, false, 10.0, 60
+            )!!,
+            0.0001
+        )
+        assertEquals(
+            55.0,
+            MillingReferenceTables.correctHssStructuralSteelVc(
+                50.0, 1.0, 207, false, 32.0, 60
+            )!!,
+            0.0001
+        )
         assertNull(MillingReferenceTables.correctHssStructuralSteelVc(
             50.0, 1.0, 207, false, 16.0, 45
         ))
