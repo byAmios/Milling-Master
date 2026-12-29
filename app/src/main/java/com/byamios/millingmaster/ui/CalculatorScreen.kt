@@ -42,6 +42,7 @@ import com.byamios.millingmaster.data.MillingDatabaseProvider
 import com.byamios.millingmaster.data.ToolEntity
 import com.byamios.millingmaster.data.WorkMaterialEntity
 import com.byamios.millingmaster.domain.MillingCalculator
+import com.byamios.millingmaster.domain.MillingFeedSelector
 import com.byamios.millingmaster.domain.MillingInput
 import com.byamios.millingmaster.domain.MillingReferenceTables
 import com.byamios.millingmaster.domain.EndMillWorkpieceFamily
@@ -150,7 +151,7 @@ fun CalculatorScreen(padding: PaddingValues) {
     }
     val referenceFzCandidate = referenceTable != null
     val advancedInputsRequired =
-        (referenceFzCandidate && !allowEstimatedProfiles && !manualMode) || table628Mode
+        (referenceFzCandidate && !manualMode) || table628Mode
     val advancedInputsVisible = showAdvancedInputs || advancedInputsRequired
 
     // Table 6.23's steel column covers both constructional steels and cast irons.
@@ -309,13 +310,16 @@ fun CalculatorScreen(padding: PaddingValues) {
         else -> null
     }
     val estimatedFz = if (allowEstimatedProfiles) preset?.baseFz else null
-    val recommendedFz = when {
-        manualMode -> manualFz
-        table628Mode -> table628Fz
-        referenceFz != null -> referenceFz
-        allowEstimatedProfiles -> estimatedFz
-        else -> null
-    }
+    val recommendedFz = MillingFeedSelector.select(
+        manualMode = manualMode,
+        manualFeedPerTooth = manualFz,
+        table628Mode = table628Mode,
+        table628FeedPerTooth = table628Fz,
+        referenceTableAvailable = referenceTable != null,
+        referenceFeedPerTooth = referenceFz,
+        estimatesAllowed = allowEstimatedProfiles,
+        estimatedFeedPerTooth = estimatedFz
+    )
 
     val hardGeometryIssue = when {
         !manualMode && isSolidEndMill && overhangCorrection == null ->
@@ -338,8 +342,7 @@ fun CalculatorScreen(padding: PaddingValues) {
         hardGeometryIssue != null -> hardGeometryIssue
         manualMode && manualInputIssue != null -> manualInputIssue
         table628Mode && table628Issue != null -> table628Issue
-        !manualMode && !table628Mode && referenceFzIssue != null && !allowEstimatedProfiles -> referenceFzIssue
-        !manualMode && !table628Mode && tableGeometryIssue != null && referenceFzCandidate && !allowEstimatedProfiles -> tableGeometryIssue
+        !manualMode && !table628Mode && referenceTable != null && referenceFzIssue != null -> referenceFzIssue
         isSolidEndMill && !allowEstimatedProfiles && !manualMode && !table628Mode && referenceTable == null ->
             "Для выбранного сочетания пока нет подключённой табличной подачи. Включи оценочный профиль только для приблизительного расчёта."
         else -> null
@@ -373,7 +376,7 @@ fun CalculatorScreen(padding: PaddingValues) {
     } else null
     val selectedFeedStep = if ((is6T13 && feedAxis == "Z") ||
         (isEndMill && operationType == "Вертикальное врезание" && !manualMode) ||
-        geometryInputIssue != null || (referenceFzIssue != null && !allowEstimatedProfiles && !manualMode && !table628Mode)
+        geometryInputIssue != null || (referenceFzIssue != null && referenceTable != null && !manualMode && !table628Mode)
     ) {
         null
     } else {
@@ -401,7 +404,7 @@ fun CalculatorScreen(padding: PaddingValues) {
     val calculationIssue = when {
         machine == null -> "Добавь станок в каталоге «Станки»."
         geometryInputIssue != null -> geometryInputIssue
-        referenceFzIssue != null && !allowEstimatedProfiles && !manualMode && !table628Mode -> referenceFzIssue
+        referenceFzIssue != null && referenceTable != null && !manualMode && !table628Mode -> referenceFzIssue
         table628Mode && table628Issue != null -> table628Issue
         isEndMill && operationType == "Вертикальное врезание" && !manualMode -> "Для вертикального врезания нужна отдельная табличная подача SBP из таблицы 6.27. В ручном режиме можно ввести паспортные Vc/fz, но геометрия и ограничения станка всё равно проверяются."
         is6T13 && feedAxis == "Z" -> "Для оси Z 6Т13-29 известен максимум 530 мм/мин, но точные ступени не подтверждены. Автоматический подбор для Z отключён."
@@ -720,7 +723,7 @@ fun CalculatorScreen(padding: PaddingValues) {
                     )
                 } else if (allowEstimatedProfiles) {
                     Text(
-                        "Значения Vc и fz берутся из упрощённого профиля материала и типа фрезы. Это стартовая оценка, а не норматив и не паспортный режим: точная марка сплава, геометрия заточки, вылет и допустимая мощность/момент станка полностью не проверяются. Перед постоянной работой сверяй данные с изготовителем и проверяй пробным проходом.",
+                        "Vc берётся из предварительной оценки приложения. Если для выбранного сочетания есть таблица 6.24/6.26, fz остаётся строго табличной и требует заполнить ap, ae, вылет и конструкцию зубьев. Если подходящей таблицы подачи нет, fz также будет оценочной. Это стартовая оценка, а не норматив и не паспортный режим: точная марка сплава, геометрия заточки, вылет и допустимая мощность/момент станка полностью не проверяются. Перед постоянной работой сверяй данные с изготовителем и проверяй пробным проходом.",
                         color = CalculatorAccent,
                         style = MaterialTheme.typography.bodySmall
                     )
