@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.Factory
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.SettingsBackupRestore
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -44,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.byamios.millingmaster.ui.BackupScreen
 import com.byamios.millingmaster.ui.ToolCatalogScreen
 import com.byamios.millingmaster.ui.MachineCatalogScreen
 import com.byamios.millingmaster.ui.MaterialCatalogScreen
@@ -64,7 +66,7 @@ class MainActivity : ComponentActivity() {
 
 private enum class Section(val title: String) {
     Home("Главная"), Machines("Станки"), Tools("Инструмент"),
-    Materials("Материалы"), Reference("Справочник")
+    Materials("Материалы"), More("Ещё")
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -104,7 +106,7 @@ private fun MillingMasterApp() {
                         Triple("Станки", Icons.Default.Factory, 1),
                         Triple("Инструмент", Icons.Default.Build, 2),
                         Triple("Материалы", Icons.Default.Layers, 3),
-                        Triple("Справочник", Icons.Default.MenuBook, 4)
+                        Triple("Ещё", Icons.Default.MenuBook, 4)
                     )
                     items.forEach { (label, icon, index) ->
                         NavigationBarItem(
@@ -122,8 +124,30 @@ private fun MillingMasterApp() {
                 1 -> MachineCatalogScreen(padding)
                 2 -> ToolCatalogScreen(padding)
                 3 -> MaterialCatalogScreen(padding)
-                else -> ReferenceScreen(padding)
+                4 -> MoreScreen(padding) { selected = it }
+                5 -> ReferenceScreen(padding)
+                6 -> BackupScreen(padding)
             }
+        }
+    }
+}
+
+@Composable
+private fun MoreScreen(padding: PaddingValues, navigate: (Int) -> Unit) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().padding(padding),
+        contentPadding = PaddingValues(18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Text("Дополнительно", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Text("Справочные материалы и инструменты управления данными.", color = Muted)
+        }
+        item {
+            ActionCard("Справочник", "Термины и обозначения", Icons.Default.MenuBook) { navigate(5) }
+        }
+        item {
+            ActionCard("Резервная копия", "Экспорт и восстановление базы", Icons.Default.SettingsBackupRestore) { navigate(6) }
         }
     }
 }
@@ -151,14 +175,13 @@ private fun HomeScreen(padding: PaddingValues, navigate: (Int) -> Unit) {
                 }
             }
         }
-        item {
-            Text("Быстрый доступ", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        }
+        item { Text("Быстрый доступ", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 ActionCard("Инструмент", "Добавить фрезу или головку", Icons.Default.Build) { navigate(2) }
                 ActionCard("Материалы", "Сталь, чугун и цветные металлы", Icons.Default.Layers) { navigate(3) }
-                ActionCard("Справочник", "Проверенные данные и источники", Icons.Default.MenuBook) { navigate(4) }
+                ActionCard("Справочник", "Термины и обозначения", Icons.Default.MenuBook) { navigate(5) }
+                ActionCard("Резервная копия", "Сохранить данные или восстановить", Icons.Default.SettingsBackupRestore) { navigate(6) }
             }
         }
         item {
@@ -195,25 +218,5 @@ private fun ActionCard(title: String, subtitle: String, icon: androidx.compose.u
             }
             Text("›", color = Accent, style = MaterialTheme.typography.headlineMedium)
         }
-    }
-}
-
-@Composable
-private fun SimpleListScreen(padding: PaddingValues, title: String, items: List<String>, note: String) {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(padding),
-        contentPadding = PaddingValues(18.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        item { Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold) }
-        items(items.size) { index ->
-            Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp)) {
-                Row(Modifier.fillMaxWidth().padding(17.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(items[index], modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
-                    Text("›", color = Accent, style = MaterialTheme.typography.titleLarge)
-                }
-            }
-        }
-        item { Text(note, color = Muted, style = MaterialTheme.typography.bodySmall) }
     }
 }
