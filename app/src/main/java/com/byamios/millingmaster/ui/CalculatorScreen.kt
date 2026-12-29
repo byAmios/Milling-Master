@@ -43,6 +43,7 @@ import com.byamios.millingmaster.data.ToolEntity
 import com.byamios.millingmaster.data.WorkMaterialEntity
 import com.byamios.millingmaster.domain.MillingCalculator
 import com.byamios.millingmaster.domain.MillingInput
+import com.byamios.millingmaster.domain.MillingReferenceTables
 import com.byamios.millingmaster.domain.MachineStepSelector
 import java.util.Locale
 import kotlin.math.PI
@@ -130,10 +131,25 @@ fun CalculatorScreen(padding: PaddingValues) {
         else -> null
     }
     val operationCorrection = if (isEndMill && operationType == "Паз") 0.8 else 1.0
-    // Base fz remains an approximate family-level starting value. The
-    // correction coefficients below are taken from Kosovskiy, 2001, table 6.24.
+    // Exact feed lookup is currently available only for HSS end mills on
+    // aluminium alloys (Kosovskiy, 2001, table 6.26).
+    val aluminiumHssReferenceApplicable = isEndMill && isHssTool &&
+        workMaterialText.contains("алю") && axialDepth != null && radialWidth != null &&
+        diameterValue != null
+    val referenceFz = if (aluminiumHssReferenceApplicable) {
+        MillingReferenceTables.aluminiumHssEndMillFeedPerTooth(
+            diameterMm = diameterValue!!,
+            areaProductMm2 = areaProduct!!
+        )
+    } else null
+    val referenceFzIssue = if (aluminiumHssReferenceApplicable && referenceFz == null) {
+        "Для этих ap×ae и диаметра нет ячейки таблицы 6.26. Не подменяю отсутствующие справочные данные общей оценкой."
+    } else null
+    // The correction coefficients below are from Kosovskiy, 2001, table 6.24.
+    // Other tool/material combinations still use an explicitly approximate base fz.
     val recommendedVc = preset?.vc
-    val recommendedFz = preset?.baseFz?.times(overhangCorrection ?: 1.0)?.times(operationCorrection)
+    val baseFz = if (aluminiumHssReferenceApplicable) referenceFz else preset?.baseFz
+    val recommendedFz = baseFz?.times(overhangCorrection ?: 1.0)?.times(operationCorrection)
     val geometryInputIssue = when {
         (axialDepthText.isNotBlank() && (axialDepth == null || !axialDepth.isFinite() || axialDepth <= 0.0)) ->
             "Глубина ap должна быть положительным числом."
@@ -178,7 +194,7 @@ fun CalculatorScreen(padding: PaddingValues) {
     val feedAtSelectedRpm = if (selectedRpmStep != null && effectiveTeeth != null && recommendedFz != null) {
         selectedRpmStep * effectiveTeeth * recommendedFz
     } else null
-    val selectedFeedStep = if ((is6T13 && feedAxis == "Z") || operationType == "Вертикальное врезание" || geometryInputIssue != null) {
+    val selectedFeedStep = if ((is6T13 && feedAxis == "Z") || operationType == "Вертикальное врезание" || geometryInputIssue != null || referenceFzIssue != null) {
         null
     } else {
         feedAtSelectedRpm?.let { feed ->
@@ -204,6 +220,7 @@ fun CalculatorScreen(padding: PaddingValues) {
     val calculationIssue = when {
         machine == null -> "Добавь станок в каталоге «Станки»."
         geometryInputIssue != null -> geometryInputIssue
+        referenceFzIssue != null -> referenceFzIssue
         operationType == "Вертикальное врезание" -> "Для вертикального врезания нужна отдельная табличная подача SBP из таблицы 6.27. Пока этот режим не выдаётся как обычная рабочая подача."
         is6T13 && feedAxis == "Z" -> "Для оси Z 6Т13-29 известен максимум 530 мм/мин, но точные ступени не подтверждены. Автоматический подбор для Z отключён."
         material == null -> "Добавь материал заготовки в каталоге «Материалы»."
@@ -361,7 +378,10 @@ fun CalculatorScreen(padding: PaddingValues) {
                     ResultLine("Обороты шпинделя", "${selectedRpmStep?.formatMachineStep()} об/мин", true)
                     ResultLine("Минутная подача", "${result.feedMmMin.formatNumber()} мм/мин", true)
                     ResultLine("Скорость резания Vc", "${recommendedVc.formatNumber()} м/мин")
-                    ResultLine("Подача на зуб fz (оценка)", "${recommendedFz.formatNumber()} мм/зуб")
+                    ResultLine(
+                        if (referenceFz != null) "Подача на зуб fz (таблица 6.26)" else "Подача на зуб fz (оценка)",
+                        "${recommendedFz.formatNumber()} мм/зуб"
+                    )
                     ResultLine("Охлаждение", coolant)
                     ResultLine("Эффективное число зубьев Zc", "${effectiveTeeth} шт.")
                     ResultLine("Фактическая скорость резания", "${result.actualCuttingSpeedMMin.formatNumber()} м/мин")
@@ -374,8 +394,15 @@ fun CalculatorScreen(padding: PaddingValues) {
                         )
                     }
                     Text(preset.sourceLabel, color = CalculatorMuted, style = MaterialTheme.typography.bodySmall)
+                    if (referenceFz != null) {
+                        Text(
+                            "fz взята из таблицы 6.26 Косовского (2001), по ap×ae и диаметру; для вылета и паза применены поправки из таблицы 6.24.",
+                            color = CalculatorMuted,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
                     Text(preset.note, color = CalculatorMuted, style = MaterialTheme.typography.bodySmall)
-                    Text("Переключатель охлаждения не меняет численные режимы: универсальной поправки СОЖ для всех сочетаний материала и инструмента нет. Базовые Vc/fz пока остаются предварительными оценками; для концевых фрез при заполненной геометрии применяются справочные поправки по вылету и пазу, а также проверяется предел ap×ae по Косовскому, 2001, таблицы 6.23–6.24.", color = CalculatorMuted, style = MaterialTheme.typography.bodySmall)
+                    Text("Переключатель охлаждения не меняет численные режимы: универсальной поправки СОЖ для всех сочетаний материала и инструмента нет. Базовые Vc остаются предварительными оценками. Для HSS-концевых фрез по алюминиевым сплавам fz при заполненных ap и ae берётся из таблицы 6.26; для остальных сочетаний пока используется ориентировочная базовая fz с доступными справочными поправками по вылету и пазу. Предел ap×ae проверяется по таблице 6.23.", color = CalculatorMuted, style = MaterialTheme.typography.bodySmall)
                     if (!isFu400R && !is6T13) {
                         Text("Для этого станка в приложении нет подтверждённых ступеней оборотов и подачи. Значения выше — расчётные цели, проверь их по паспорту станка.", color = CalculatorAccent, style = MaterialTheme.typography.bodySmall)
                     }
@@ -411,7 +438,7 @@ fun CalculatorScreen(padding: PaddingValues) {
                     style = MaterialTheme.typography.bodySmall
                 )
                 Text(
-                    "Vc и базовая fz пока остаются предварительными оценками, а не полной автоматической оцифровкой всех справочных таблиц. Удалена необоснованная поправка fz по √(D/16). Для концевых фрез добавлены реальные параметры ap, ae и L, поправки из таблицы 6.24 и контроль предела ap×ae из таблицы 6.23. Для вертикального врезания расчёт блокируется: нужна отдельная подача из таблицы 6.27. Перед работой сверяй режим с каталогом изготовителя, жёсткостью станка и закреплением.",
+                    "Vc и базовая fz для большинства комбинаций пока остаются предварительными оценками, а не полной автоматической оцифровкой всех справочных таблиц. Для HSS-концевых фрез по алюминиевым сплавам реализована табличная fz из таблицы 6.26 при заполненных ap и ae. Удалена необоснованная поправка fz по √(D/16). Для концевых фрез добавлены параметры ap, ae и L, поправки из таблицы 6.24 и контроль предела ap×ae из таблицы 6.23. Для вертикального врезания расчёт блокируется: нужна отдельная подача из таблицы 6.27. Перед работой сверяй режим с каталогом изготовителя, жёсткостью станка и закреплением.",
                     color = CalculatorMuted,
                     style = MaterialTheme.typography.bodySmall
                 )
