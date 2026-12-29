@@ -193,7 +193,15 @@ fun MaterialCatalogScreen(padding: PaddingValues) {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(name, { name = it }, label = { Text("Материал") }, singleLine = true)
                     OutlinedTextField(grade, { grade = it }, label = { Text("Марка / обозначение") }, singleLine = true)
-                    OutlinedTextField(group, { group = it }, label = { Text("Группа материала") }, singleLine = true)
+                    OutlinedTextField(
+                        group,
+                        { group = it },
+                        label = { Text("Группа материала") },
+                        supportingText = {
+                            Text("Для стали по таблице 6.28 укажи группу: углеродистая; хромистая/хромоникелевая/хромованадиевая; прочая легированная; инструментальная углеродистая/легированная; подшипниковая.")
+                        },
+                        singleLine = true
+                    )
                     OutlinedTextField(
                         hardnessText,
                         { hardnessText = it.filter(Char::isDigit).take(4) },
