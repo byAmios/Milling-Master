@@ -25,6 +25,18 @@ class MillingReferenceTablesTest {
             MillingReferenceTables.aluminiumHssEndMillFeedPerTooth(8.0, 45.0)!!,
             0.0001
         )
+        // D=40 and D=63 both use the printed 36...63 mm column.
+        assertEquals(
+            0.17,
+            MillingReferenceTables.aluminiumHssEndMillFeedPerTooth(40.0, 100.0)!!,
+            0.0001
+        )
+        assertEquals(
+            0.17,
+            MillingReferenceTables.aluminiumHssEndMillFeedPerTooth(63.0, 100.0)!!,
+            0.0001
+        )
+        assertNull(MillingReferenceTables.aluminiumHssEndMillFeedPerTooth(64.0, 100.0))
         // Between diameters, use the lower D=16 column for D=19.
         assertEquals(
             0.19,
@@ -44,6 +56,12 @@ class MillingReferenceTablesTest {
         assertEquals(
             0.06,
             MillingReferenceTables.castIronEndMillFeedPerTooth(12.0, 35.0)!!,
+            0.0001
+        )
+        // D=40 also maps to the 36...63 mm column.
+        assertEquals(
+            0.12,
+            MillingReferenceTables.castIronEndMillFeedPerTooth(40.0, 50.0)!!,
             0.0001
         )
         // The D=8, ap*ae=50 cell is blank in table 6.24.
