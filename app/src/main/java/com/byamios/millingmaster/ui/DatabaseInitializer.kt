@@ -46,16 +46,26 @@ fun DatabaseInitializer() {
                 )
             )
         }
-        if (database.workMaterialDao().observeAll().first().isEmpty()) {
-            listOf("Сталь", "Чугун", "Медь", "Бронза", "Алюминий").forEach { name ->
+        // Seed missing defaults individually. A partially populated database must
+        // still receive the other built-in records without duplicating user entries.
+        val existingMaterials = database.workMaterialDao().observeAll().first()
+        listOf("Сталь", "Чугун", "Медь", "Бронза", "Алюминий").forEach { name ->
+            if (existingMaterials.none { it.name.equals(name, ignoreCase = true) }) {
                 database.workMaterialDao().insert(WorkMaterialEntity(name = name, groupName = "Материал"))
             }
         }
-        if (database.toolDao().observeAll().first().isEmpty()) {
-            database.toolDao().insert(ToolEntity(name = "Концевая фреза Р6М5", toolType = "Концевая фреза", toolMaterial = "Р6М5", cuttingEdges = 5))
-            database.toolDao().insert(ToolEntity(name = "Дисковая фреза Р6М5", toolType = "Дисковая фреза", toolMaterial = "Р6М5"))
-            database.toolDao().insert(ToolEntity(name = "Торцевая головка Ø200", toolType = "Торцевая головка", diameterMm = 200.0, insertCount = 12))
-            database.toolDao().insert(ToolEntity(name = "Торцевая головка Ø100", toolType = "Торцевая головка", diameterMm = 100.0, insertCount = 8, notes = "Количество пластин требует подтверждения"))
+
+        val existingTools = database.toolDao().observeAll().first()
+        val defaultTools = listOf(
+            ToolEntity(name = "Концевая фреза Р6М5", toolType = "Концевая фреза", toolMaterial = "Р6М5", cuttingEdges = 5),
+            ToolEntity(name = "Дисковая фреза Р6М5", toolType = "Дисковая фреза", toolMaterial = "Р6М5"),
+            ToolEntity(name = "Торцевая головка Ø200", toolType = "Торцевая головка", diameterMm = 200.0, insertCount = 12),
+            ToolEntity(name = "Торцевая головка Ø100", toolType = "Торцевая головка", diameterMm = 100.0, insertCount = 8, notes = "Количество пластин требует подтверждения")
+        )
+        defaultTools.forEach { defaultTool ->
+            if (existingTools.none { it.name.equals(defaultTool.name, ignoreCase = true) }) {
+                database.toolDao().insert(defaultTool)
+            }
         }
     }
 }
