@@ -128,6 +128,21 @@ fun CalculatorScreen(padding: PaddingValues) {
         (rawResult.rpmExact > (selectedRpmStep ?: 0.0) || rawResult.feedMmMin > (selectedFeedStep ?: 0.0))
     val belowMachineMinimum = isFu400R && rawResult != null &&
         (selectedRpmStep == null || selectedFeedStep == null)
+    val calculationIssue = when {
+        machine == null -> "Добавь станок в каталоге «Станки»."
+        material == null -> "Добавь материал заготовки в каталоге «Материалы»."
+        tool == null -> "Добавь фрезу в каталоге «Инструмент»."
+        diameterValue == null -> "Проверь диаметр: нужно положительное число, например 16."
+        teeth == null -> "Для выбранной фрезы не задано количество зубьев/пластин. Введи его вручную в поле ниже."
+        teeth <= 0 -> "Количество зубьев должно быть целым числом больше нуля."
+        recommendedVc == null || !recommendedVc.isFinite() || recommendedVc <= 0.0 -> "Не удалось определить скорость резания для выбранного материала."
+        recommendedFz == null || !recommendedFz.isFinite() || recommendedFz <= 0.0 -> "Не удалось определить подачу на зуб для выбранной комбинации."
+        rawResult == null -> "Расчёт не прошёл проверку входных значений. Проверь диаметр, число зубьев и режим."
+        isFu400R && selectedRpmStep == null -> "Расчётные обороты ниже минимальной ступени FU 400 R — 28 об/мин. Подбор не будет завышать обороты автоматически."
+        isFu400R && selectedFeedStep == null -> "Расчётная подача ниже минимальной ступени FU 400 R — 16 мм/мин. Подбор не будет завышать подачу автоматически."
+        result == null -> "Для выбранного станка не удалось сформировать допустимый режим. Проверь его ограничения."
+        else -> null
+    }
 
     Column(
         modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()),
@@ -180,7 +195,7 @@ fun CalculatorScreen(padding: PaddingValues) {
                 )
                 OutlinedTextField(
                     value = teethInput ?: catalogTeeth?.toString().orEmpty(),
-                    onValueChange = { teethInput = it.filter(Char::isDigit) },
+                    onValueChange = { teethInput = it.filter(Char::isDigit).ifBlank { null } },
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text("Количество зубьев фрезы") },
                     supportingText = { Text("Для концевой фрезы укажи число режущих зубьев. Значение из карточки инструмента можно изменить.") },
@@ -230,20 +245,11 @@ fun CalculatorScreen(padding: PaddingValues) {
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Text(
-                        if (belowMachineMinimum) "НЕТ ПОДХОДЯЩЕЙ СТУПЕНИ СТАНКА" else "НУЖНЫ ДАННЫЕ ПО ИНСТРУМЕНТУ",
+                        if (belowMachineMinimum) "НЕТ ПОДХОДЯЩЕЙ СТУПЕНИ СТАНКА" else "РАСЧЁТ НЕ ВЫПОЛНЕН",
                         color = CalculatorAccent,
                         fontWeight = FontWeight.Bold
                     )
-                    Text(
-                        when {
-                            belowMachineMinimum -> "Расчётные обороты или подача ниже минимальной ступени FU 400 R (28 об/мин или 16 мм/мин). Не повышаю значение автоматически: требуется другой инструмент, диаметр или уточнение режима."
-                            material == null -> "Добавь материал заготовки в каталоге «Материалы»."
-                            tool == null -> "Добавь фрезу в каталоге «Инструмент»."
-                            teeth == null || teeth <= 0 -> "Укажи корректное количество зубьев фрезы (целое число больше нуля)."
-                            else -> "Проверь диаметр фрезы и выбранные данные."
-                        },
-                        color = CalculatorMuted
-                    )
+                    Text(calculationIssue ?: "Неизвестная причина отсутствия результата. Проверь выбранные данные.", color = CalculatorMuted)
                 }
             }
         }
