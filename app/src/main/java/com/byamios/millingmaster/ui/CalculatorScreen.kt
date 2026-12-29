@@ -90,6 +90,10 @@ fun CalculatorScreen(padding: PaddingValues) {
     var manualMode by remember { mutableStateOf(false) }
     var manualVcText by remember { mutableStateOf("") }
     var manualFzText by remember { mutableStateOf("") }
+    var table628Mode by remember { mutableStateOf(false) }
+    var table628FzText by remember { mutableStateOf("") }
+    var table628ToolLifeMinutes by remember { mutableStateOf(60) }
+    var table628SurfaceHasCrust by remember { mutableStateOf(false) }
 
     // Resolve selected records against the live database lists: a deleted item
     // must not remain silently usable through stale Compose state.
@@ -129,6 +133,10 @@ fun CalculatorScreen(padding: PaddingValues) {
     val workMaterialText = "${material?.name.orEmpty()} ${material?.grade.orEmpty()} ${material?.groupName.orEmpty()}".lowercase()
     val isCastIronWorkpiece = workMaterialText.contains("чуг")
     val isAluminiumWorkpiece = workMaterialText.contains("алю")
+    val isStructuralSteelWorkpiece = workMaterialText.contains("сталь") &&
+        !workMaterialText.contains("нержав")
+    val isStandardHssTool = isStandardHssCutterMaterial(tool)
+    val table628SteelGroupFactor = material?.groupName?.let(::structuralSteelGroupVcFactor)
     val areaProduct = if (axialDepth != null && radialWidth != null) axialDepth * radialWidth else null
     val overhangRatio = if (overhang != null && diameterValue != null) overhang / diameterValue else null
 
@@ -249,23 +257,61 @@ fun CalculatorScreen(padding: PaddingValues) {
         else -> null
     } else null
 
-    // Manual manufacturer/technology data take precedence and are available
-    // for every cutter type. Otherwise the app requires explicit opt-in for
-    // estimated Vc; the 6.26 table fz remains tabular when applicable.
+    val table628Fz = table628FzText.replace(',', '.').toDoubleOrNull()
+        ?.takeIf { it.isFinite() && it in 0.02..0.25 }
+    val table628BaseVc = if (
+        table628Mode && axialDepth != null && diameterValue != null && table628Fz != null
+    ) {
+        MillingReferenceTables.hssEndMillStructuralSteelBaseVc(
+            depthToDiameter = axialDepth / diameterValue,
+            feedPerTooth = table628Fz
+        )
+    } else null
+    val table628Vc = if (
+        table628BaseVc != null && table628SteelGroupFactor != null &&
+        material?.hardnessHB != null && diameterValue != null
+    ) {
+        MillingReferenceTables.correctHssStructuralSteelVc(
+            baseVc = table628BaseVc,
+            steelGroupFactor = table628SteelGroupFactor,
+            hardnessHB = material.hardnessHB,
+            surfaceHasCrust = table628SurfaceHasCrust,
+            cutterDiameterMm = diameterValue,
+            toolLifeMinutes = table628ToolLifeMinutes
+        )
+    } else null
+    val table628Issue = if (!table628Mode) null else when {
+        !isSolidEndMill -> "Таблица 6.28 предназначена для цельных концевых фрез, а не для дисковых, торцевых или корпусных фрез."
+        !isStandardHssTool -> "Таблица 6.28 предназначена для стандартных быстрорежущих фрез. Для HSS-E/кобальтовых и твердосплавных инструментов нужен отдельный источник."
+        !isStructuralSteelWorkpiece -> "Таблица 6.28 относится к конструкционным сталям. Для чугуна, меди, алюминия и нержавеющих сталей используются другие таблицы."
+        cuttingPass != "Черновая" -> "Таблица 6.28 не используется для чистового режима без отдельной рекомендации."
+        material?.hardnessHB == null -> "Для таблицы 6.28 укажи фактическую твёрдость стали HB в карточке материала."
+        table628SteelGroupFactor == null -> "В карточке материала укажи группу стали: углеродистая, хромистая/хромоникелевая/хромованадиевая, прочая легированная, инструментальная или подшипниковая."
+        coolant != "СОЖ" -> "Для скоростей таблицы 6.28 при обработке стали HSS-фрезой требуется СОЖ. Выбери «СОЖ»."
+        axialDepth == null || diameterValue == null -> "Для таблицы 6.28 нужно заполнить диаметр D и осевую глубину ap: используется отношение t/D."
+        table628Fz == null -> "Введи fz от 0,02 до 0,25 мм/зуб. Это значение должно быть взято из таблицы 6.25 или паспорта фрезы."
+        table628BaseVc == null -> "Для отношения ap/D и fz нет ячейки таблицы 6.28. За пределы таблицы не экстраполируем."
+        table628Vc == null -> "Для этой твёрдости HB, диаметра или периода стойкости нет подтверждённой поправки таблицы 6.28."
+        else -> null
+    }
+
+    // Manual manufacturer data, then table 6.28, then explicit estimates.
     val recommendedVc = when {
         manualMode -> manualVc
+        table628Mode -> table628Vc
         allowEstimatedProfiles -> preset?.vc
         else -> null
     }
     val estimatedFz = if (allowEstimatedProfiles) preset?.baseFz else null
     val recommendedFz = when {
         manualMode -> manualFz
+        table628Mode -> table628Fz
         referenceFz != null -> referenceFz
         allowEstimatedProfiles -> estimatedFz
         else -> null
     }
 
-    val hardGeometryIssue = when {
+    val hardGeometryIssue = if (manualMode) null else when {
         isSolidEndMill && overhangCorrection == null ->
             "Отношение вылета L/D больше 5. Для такого вылета поправки справочника не заданы — расчёт остановлен."
         areaProduct != null && referenceMaxArea != null &&
@@ -274,7 +320,7 @@ fun CalculatorScreen(padding: PaddingValues) {
             "Произведение ap×ae превышает предел таблицы 6.23. Раздели обработку на несколько проходов."
         else -> null
     }
-    val geometryInputIssue = when {
+    val geometryInputIssue = if (manualMode) manualInputIssue else when {
         (axialDepthText.isNotBlank() && (axialDepth == null || !axialDepth.isFinite() || axialDepth <= 0.0)) ->
             "Глубина ap должна быть положительным числом."
         (radialWidthText.isNotBlank() && (radialWidth == null || !radialWidth.isFinite() || radialWidth <= 0.0)) ->
@@ -284,10 +330,10 @@ fun CalculatorScreen(padding: PaddingValues) {
         (overhangText.isNotBlank() && (overhang == null || !overhang.isFinite() || overhang <= 0.0)) ->
             "Вылет L должен быть положительным числом."
         hardGeometryIssue != null -> hardGeometryIssue
-        manualMode && manualInputIssue != null -> manualInputIssue
-        !manualMode && referenceFzIssue != null && !allowEstimatedProfiles -> referenceFzIssue
-        !manualMode && tableGeometryIssue != null && referenceFzCandidate && !allowEstimatedProfiles -> tableGeometryIssue
-        isSolidEndMill && !allowEstimatedProfiles && !manualMode && referenceTable == null ->
+        table628Mode && table628Issue != null -> table628Issue
+        !manualMode && !table628Mode && referenceFzIssue != null && !allowEstimatedProfiles -> referenceFzIssue
+        !manualMode && !table628Mode && tableGeometryIssue != null && referenceFzCandidate && !allowEstimatedProfiles -> tableGeometryIssue
+        isSolidEndMill && !allowEstimatedProfiles && !manualMode && !table628Mode && referenceTable == null ->
             "Для выбранного сочетания пока нет подключённой табличной подачи. Включи оценочный профиль только для приблизительного расчёта."
         else -> null
     }
@@ -320,7 +366,7 @@ fun CalculatorScreen(padding: PaddingValues) {
     } else null
     val selectedFeedStep = if ((is6T13 && feedAxis == "Z") ||
         (isEndMill && operationType == "Вертикальное врезание" && !manualMode) ||
-        geometryInputIssue != null || (referenceFzIssue != null && !allowEstimatedProfiles && !manualMode)
+        geometryInputIssue != null || (referenceFzIssue != null && !allowEstimatedProfiles && !manualMode && !table628Mode)
     ) {
         null
     } else {
@@ -347,8 +393,9 @@ fun CalculatorScreen(padding: PaddingValues) {
     val calculationIssue = when {
         machine == null -> "Добавь станок в каталоге «Станки»."
         geometryInputIssue != null -> geometryInputIssue
-        referenceFzIssue != null && !allowEstimatedProfiles && !manualMode -> referenceFzIssue
-        isEndMill && operationType == "Вертикальное врезание" && !manualMode -> "Для вертикального врезания нужна отдельная табличная подача SBP из таблицы 6.27. Пока этот режим не выдаётся как обычная рабочая подача."
+        referenceFzIssue != null && !allowEstimatedProfiles && !manualMode && !table628Mode -> referenceFzIssue
+        table628Mode && table628Issue != null -> table628Issue
+        isEndMill && operationType == "Вертикальное врезание" -> "Для вертикального врезания нужна отдельная табличная подача SBP из таблицы 6.27. Пока этот режим не выдаётся как обычная рабочая подача."
         is6T13 && feedAxis == "Z" -> "Для оси Z 6Т13-29 известен максимум 530 мм/мин, но точные ступени не подтверждены. Автоматический подбор для Z отключён."
         material == null -> "Добавь материал заготовки в каталоге «Материалы»."
         tool == null -> "Добавь фрезу в каталоге «Инструмент»."
@@ -356,9 +403,9 @@ fun CalculatorScreen(padding: PaddingValues) {
         effectiveTeeth == null -> "Для выбранной фрезы не задано эффективное число зубьев Zc. Введи его вручную в поле ниже."
         effectiveTeeth <= 0 -> "Эффективное число зубьев Zc должно быть целым числом больше нуля."
         !isSolidEndMill && !manualMode -> "Для дисковых, торцевых, цилиндрических, угловых и корпусных фрез нужны отдельные таблицы. Универсальный профиль концевой фрезы к ним не применяется."
-        referenceTable == null && !allowEstimatedProfiles && !manualMode ->
+        referenceTable == null && !allowEstimatedProfiles && !manualMode && !table628Mode ->
             "Для этой комбинации пока нет полностью оцифрованной таблицы. Сталь HB 179–229 имеет отдельную таблицу 6.25, но она ещё не подключена. Включи оценочный профиль только если согласен на приблизительные Vc и fz."
-        preset == null && !manualMode -> "Не удалось определить профиль. Проверь материал заготовки и точную марку режущей части."
+        preset == null && !manualMode && !table628Mode -> "Не удалось определить профиль. Проверь материал заготовки и точную марку режущей части."
         recommendedVc == null || !recommendedVc.isFinite() || recommendedVc <= 0.0 ->
             if (manualMode)
                 "Проверь ручную скорость Vc."
@@ -446,6 +493,8 @@ fun CalculatorScreen(padding: PaddingValues) {
                         manualMode = false
                         manualVcText = ""
                         manualFzText = ""
+                        table628Mode = false
+                        table628FzText = ""
                     }
                 )
                 OutlinedTextField(
@@ -531,26 +580,84 @@ fun CalculatorScreen(padding: PaddingValues) {
                 }
                 Text("Источник режимов", color = CalculatorMuted)
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (isSolidEndMill && isStructuralSteelWorkpiece) {
+                        FilterChip(
+                            selected = table628Mode,
+                            onClick = {
+                                table628Mode = !table628Mode
+                                if (table628Mode) {
+                                    manualMode = false
+                                    allowEstimatedProfiles = false
+                                }
+                            },
+                            label = { Text(if (table628Mode) "Таблица 6.28 активна: Vc по справочнику" else "Скорость по таблице 6.28 (HSS / сталь)") }
+                        )
+                    }
                     FilterChip(
                         selected = manualMode,
                         onClick = {
                             manualMode = !manualMode
-                            if (manualMode) allowEstimatedProfiles = false
+                            if (manualMode) {
+                                allowEstimatedProfiles = false
+                                table628Mode = false
+                            }
                         },
                         label = { Text(if (manualMode) "Ручной ввод Vc и fz" else "Ввести паспортные Vc/fz") }
                     )
-                    if (!manualMode && isSolidEndMill) {
+                    if (!manualMode && !table628Mode && isSolidEndMill) {
                         FilterChip(
                             selected = allowEstimatedProfiles,
                             onClick = {
                                 allowEstimatedProfiles = !allowEstimatedProfiles
-                                if (allowEstimatedProfiles) manualMode = false
+                                if (allowEstimatedProfiles) {
+                                    manualMode = false
+                                    table628Mode = false
+                                }
                             },
                             label = {
                                 Text(if (allowEstimatedProfiles) "Оценочный Vc разрешён; fz — таблица/оценка" else "Не использовать оценки автоматически")
                             }
                         )
                     }
+                }
+                if (table628Mode) {
+                    OutlinedTextField(
+                        value = table628FzText,
+                        onValueChange = { table628FzText = it.filter { ch -> ch.isDigit() || ch == ',' || ch == '.' } },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Подача на зуб fz, мм/зуб (таблица 6.25 / паспорт)") },
+                        supportingText = { Text("Таблица 6.28 использует fz как исходное значение. Вводи проверенную подачу, а не оценку приложения.") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                    )
+                    Text("Период стойкости инструмента T", color = CalculatorMuted)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(20, 35, 60, 100, 150, 200, 300).forEach { life ->
+                            FilterChip(
+                                selected = table628ToolLifeMinutes == life,
+                                onClick = { table628ToolLifeMinutes = life },
+                                label = { Text(life.toString()) }
+                            )
+                        }
+                    }
+                    Text("Состояние поверхности заготовки", color = CalculatorMuted)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = !table628SurfaceHasCrust,
+                            onClick = { table628SurfaceHasCrust = false },
+                            label = { Text("Без корки") }
+                        )
+                        FilterChip(
+                            selected = table628SurfaceHasCrust,
+                            onClick = { table628SurfaceHasCrust = true },
+                            label = { Text("С коркой") }
+                        )
+                    }
+                    Text(
+                        "Таблица 6.28 даёт скорость Vc для HSS-концевых фрез по конструкционным сталям. Требуются твёрдость HB и группа стали в карточке материала, глубина ap, диаметр D, фактическое fz и СОЖ. Табличная мощность пока не рассчитывается.",
+                        color = CalculatorAccent,
+                        style = MaterialTheme.typography.bodySmall
+                    )
                 }
                 if (manualMode) {
                     OutlinedTextField(
@@ -614,6 +721,7 @@ fun CalculatorScreen(padding: PaddingValues) {
                     Text(
                         when {
                             manualMode -> "РУЧНЫЕ Vc/fz • РАСЧЁТ КИНЕМАТИКИ"
+                            table628Mode -> "СКОРОСТЬ Vc ПО ТАБЛИЦЕ 6.28 • fz ВВЕДЕНА ВРУЧНУЮ"
                             referenceFz != null -> "ТАБЛИЧНАЯ ПОДАЧА fz • СКОРОСТЬ Vc ОЦЕНОЧНАЯ"
                             else -> "ОЦЕНОЧНЫЙ СТАРТОВЫЙ РЕЖИМ"
                         },
@@ -627,6 +735,7 @@ fun CalculatorScreen(padding: PaddingValues) {
                     ResultLine(
                         when {
                             manualMode -> "Подача на зуб fz (ручной ввод)"
+                            table628Mode -> "Подача на зуб fz (таблица 6.25 / паспорт)"
                             referenceFz != null -> "Подача на зуб fz (таблица $referenceTable)"
                             else -> "Подача на зуб fz (оценка)"
                         },
@@ -643,10 +752,10 @@ fun CalculatorScreen(padding: PaddingValues) {
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
-                    if (manualMode) {
-                        Text("Источник значений: ручной ввод пользователя/каталога изготовителя.", color = CalculatorMuted, style = MaterialTheme.typography.bodySmall)
-                    } else {
-                        preset?.sourceLabel?.let { Text(it, color = CalculatorMuted, style = MaterialTheme.typography.bodySmall) }
+                    when {
+                        manualMode -> Text("Источник значений: ручной ввод пользователя/каталога изготовителя.", color = CalculatorMuted, style = MaterialTheme.typography.bodySmall)
+                        table628Mode -> Text("Источник Vc: Косовский, «Справочник фрезеровщика», 2001, таблица 6.28; fz — ручной ввод по таблице 6.25 или паспорту.", color = CalculatorMuted, style = MaterialTheme.typography.bodySmall)
+                        else -> preset?.sourceLabel?.let { Text(it, color = CalculatorMuted, style = MaterialTheme.typography.bodySmall) }
                     }
                     if (referenceFz != null && !manualMode) {
                         Text(
@@ -703,6 +812,27 @@ fun CalculatorScreen(padding: PaddingValues) {
             }
         }
         Spacer(Modifier.height(8.dp))
+    }
+}
+
+private fun isStandardHssCutterMaterial(tool: ToolEntity?): Boolean {
+    val value = "${tool?.toolMaterial.orEmpty()} ${tool?.insertGrade.orEmpty()}".lowercase()
+    val hasKnownHssGrade = listOf("р6м5", "10р6м5", "р6м3", "р18", "р9", "р12")
+        .any { value.contains(it) }
+    val isCobaltHss = listOf("к5", "к8", "к10", "hss-e", "hss e", "кобальт")
+        .any { value.contains(it) }
+    return hasKnownHssGrade && !isCobaltHss
+}
+
+private fun structuralSteelGroupVcFactor(groupName: String): Double? {
+    val value = groupName.lowercase()
+    return when {
+        "подшип" in value || "инструментальная легирован" in value -> 0.6
+        "быстрореж" in value -> 0.5
+        "хром" in value || "никел" in value || "ванад" in value -> 0.8
+        "прочие легирован" in value || "инструментальная углерод" in value -> 0.7
+        "углеродист" in value -> 1.0
+        else -> null
     }
 }
 
