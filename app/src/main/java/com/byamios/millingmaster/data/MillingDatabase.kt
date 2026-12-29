@@ -42,17 +42,6 @@ data class WorkMaterialEntity(
     val notes: String = ""
 )
 
-@Entity(tableName = "operation_records")
-data class OperationRecordEntity(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val createdAtEpochMillis: Long,
-    val machineId: Long? = null,
-    val toolId: Long? = null,
-    val workMaterialId: Long? = null,
-    val operationName: String = "",
-    val notes: String = ""
-)
-
 @Dao
 interface MachineDao {
     @Query("SELECT * FROM machines ORDER BY name COLLATE NOCASE")
@@ -98,24 +87,11 @@ interface WorkMaterialDao {
     suspend fun deleteById(id: Long)
 }
 
-@Dao
-interface OperationRecordDao {
-    @Query("SELECT * FROM operation_records ORDER BY createdAtEpochMillis DESC")
-    fun observeAll(): Flow<List<OperationRecordEntity>>
-
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insert(record: OperationRecordEntity): Long
-
-    @Query("DELETE FROM operation_records WHERE id = :id")
-    suspend fun deleteById(id: Long)
-}
-
 @Database(
     entities = [
         MachineEntity::class,
         ToolEntity::class,
-        WorkMaterialEntity::class,
-        OperationRecordEntity::class
+        WorkMaterialEntity::class
     ],
     version = 1,
     exportSchema = false
@@ -124,5 +100,4 @@ abstract class MillingDatabase : RoomDatabase() {
     abstract fun machineDao(): MachineDao
     abstract fun toolDao(): ToolDao
     abstract fun workMaterialDao(): WorkMaterialDao
-    abstract fun operationRecordDao(): OperationRecordDao
 }
