@@ -102,7 +102,7 @@ fun CalculatorScreen(padding: PaddingValues) {
     // null means "use the catalogue value"; an empty string is a deliberate
     // temporary blank while the user edits the field and must not silently restore it.
     val activeTeethInput = teethInput.takeIf { teethInputToolId == tool?.id }
-    val teeth = if (activeTeethInput == null) catalogTeeth else activeTeethInput.toIntOrNull()
+    val effectiveTeeth = if (activeTeethInput == null) catalogTeeth else activeTeethInput.toIntOrNull()
     val preset = material?.let { cuttingPreset(it, tool) }
     val diameterFactor = diameterValue?.let { sqrt(it / 16.0).coerceIn(0.5, 1.5) } ?: 1.0
     // Coolant alone does not provide a defensible universal multiplier for Vc or fz.
@@ -113,13 +113,13 @@ fun CalculatorScreen(padding: PaddingValues) {
     val recommendedFz = preset?.fzAt16?.times(diameterFactor)
     val isFu400R = MachineStepSelector.isFu400R(machine?.name, machine?.model)
     val is6T13 = MachineStepSelector.is6T13_29(machine?.name, machine?.model)
-    val rawResult = if (diameterValue != null && teeth != null && teeth > 0 &&
+    val rawResult = if (diameterValue != null && effectiveTeeth != null && effectiveTeeth > 0 &&
         recommendedVc != null && recommendedFz != null
     ) {
         MillingCalculator.calculate(
             MillingInput(
                 diameterMm = diameterValue,
-                effectiveTeeth = teeth,
+                effectiveTeeth = effectiveTeeth,
                 cuttingSpeedMMin = recommendedVc,
                 feedPerToothMm = recommendedFz,
                 axialDepthMm = 1.0,
@@ -137,8 +137,8 @@ fun CalculatorScreen(padding: PaddingValues) {
     // Feed must be recalculated from the spindle speed actually selected for
     // this machine. Using rawResult.feedMmMin here would mismatch feed and RPM
     // whenever the machine forces a lower spindle-speed step.
-    val feedAtSelectedRpm = if (selectedRpmStep != null && teeth != null && recommendedFz != null) {
-        selectedRpmStep * teeth * recommendedFz
+    val feedAtSelectedRpm = if (selectedRpmStep != null && effectiveTeeth != null && recommendedFz != null) {
+        selectedRpmStep * effectiveTeeth * recommendedFz
     } else null
     val selectedFeedStep = if (is6T13 && feedAxis == "Z") {
         null
@@ -168,8 +168,8 @@ fun CalculatorScreen(padding: PaddingValues) {
         material == null -> "Добавь материал заготовки в каталоге «Материалы»."
         tool == null -> "Добавь фрезу в каталоге «Инструмент»."
         diameterValue == null -> "Проверь диаметр: нужно положительное число, например 16."
-        teeth == null -> "Для выбранной фрезы не задано количество зубьев/пластин. Введи его вручную в поле ниже."
-        teeth <= 0 -> "Количество зубьев должно быть целым числом больше нуля."
+        effectiveTeeth == null -> "Для выбранной фрезы не задано количество зубьев/пластин. Введи его вручную в поле ниже."
+        effectiveTeeth <= 0 -> "Количество зубьев должно быть целым числом больше нуля."
         preset == null -> "Не указан или не распознан материал инструмента. Укажи Р6М5/Р18 для быстрорежущей стали либо точную марку твёрдого сплава/пластин."
         recommendedVc == null || !recommendedVc.isFinite() || recommendedVc <= 0.0 -> "Не удалось определить скорость резания для выбранного материала."
         recommendedFz == null || !recommendedFz.isFinite() || recommendedFz <= 0.0 -> "Не удалось определить подачу на зуб для выбранной комбинации."
@@ -285,9 +285,9 @@ fun CalculatorScreen(padding: PaddingValues) {
                     ResultLine("Скорость резания Vc", "${recommendedVc.formatNumber()} м/мин")
                     ResultLine("Подача на зуб fz (оценка)", "${recommendedFz.formatNumber()} мм/зуб")
                     ResultLine("Охлаждение", coolant)
-                    ResultLine("Количество зубьев", "${teeth} шт.")
+                    ResultLine("Количество зубьев", "${effectiveTeeth} шт.")
                     ResultLine("Фактическая скорость резания", "${result.actualCuttingSpeedMMin.formatNumber()} м/мин")
-                    ResultLine("Фактическая подача на зуб", "${(result.feedMmMin / ((selectedRpmStep ?: 1.0) * (teeth ?: 1))).formatNumber()} мм/зуб")
+                    ResultLine("Фактическая подача на зуб", "${(result.feedMmMin / ((selectedRpmStep ?: 1.0) * (effectiveTeeth ?: 1))).formatNumber()} мм/зуб")
                     if (machineLimited) {
                         Text(
                             "Режим скорректирован под доступные настройки станка: выбранные обороты и подача не превышают расчётные значения.",
