@@ -90,7 +90,7 @@ object MillingReferenceTables {
                 EndMillSubstrate.HSS -> listOf(65.0, 100.0, 140.0, 200.0, 300.0, 400.0, 600.0)
                 EndMillSubstrate.CARBIDE -> listOf(null, 65.0, 100.0, 140.0, 200.0, 300.0, 400.0)
             }
-            EndMillWorkpieceFamily.ALUМINIUM_ALLOY -> when (substrate) {
+            EndMillWorkpieceFamily.ALUMINIUM_ALLOY -> when (substrate) {
                 EndMillSubstrate.HSS -> listOf(100.0, 140.0, 200.0, 300.0, 400.0, 600.0, 1000.0)
                 EndMillSubstrate.CARBIDE -> return null
             }
