@@ -1,0 +1,35 @@
+package com.byamios.millingmaster.domain
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class MillingCalculatorTest {
+    @Test
+    fun calculatesExampleMillingValues() {
+        val result = MillingCalculator.calculate(
+            MillingInput(
+                diameterMm = 16.0,
+                teeth = 5,
+                cuttingSpeedMMin = 28.0,
+                feedPerToothMm = 0.03,
+                axialDepthMm = 1.0,
+                radialWidthMm = 16.0
+            )
+        )!!
+
+        assertEquals(557, result.rpm)
+        assertEquals(83.55, result.feedMmMin, 0.02)
+        assertEquals(27.98, result.actualCuttingSpeedMMin, 0.02)
+        assertEquals(1336.8, result.theoreticalRemovalMm3Min, 0.2)
+    }
+
+    @Test
+    fun rejectsNonPositiveAndNonFiniteInputs() {
+        val valid = MillingInput(16.0, 5, 28.0, 0.03, 1.0, 16.0)
+        assertNull(MillingCalculator.calculate(valid.copy(diameterMm = 0.0)))
+        assertNull(MillingCalculator.calculate(valid.copy(teeth = 0)))
+        assertNull(MillingCalculator.calculate(valid.copy(cuttingSpeedMMin = Double.NaN)))
+        assertNull(MillingCalculator.calculate(valid.copy(feedPerToothMm = -0.01)))
+    }
+}
