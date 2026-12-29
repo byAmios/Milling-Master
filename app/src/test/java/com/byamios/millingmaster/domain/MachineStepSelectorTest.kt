@@ -28,4 +28,30 @@ class MachineStepSelectorTest {
         assertNull(MachineStepSelector.selectFu400Feed(Double.POSITIVE_INFINITY))
         assertNull(MachineStepSelector.selectAtOrBelow(10.0, emptyList()))
     }
+    @Test
+    fun selectsConfirmed6T13RpmStepsIncludingHalfRpm() {
+        assertEquals(31.5, MachineStepSelector.select6T13Rpm(31.5)!!, 0.0)
+        assertEquals(31.5, MachineStepSelector.select6T13Rpm(39.0)!!, 0.0)
+        assertEquals(1600.0, MachineStepSelector.select6T13Rpm(1700.0)!!, 0.0)
+        assertNull(MachineStepSelector.select6T13Rpm(31.4))
+    }
+
+    @Test
+    fun selectsConfirmed6T13XYFeedStepsWithoutRoundingUp() {
+        assertEquals(12.5, MachineStepSelector.select6T13Feed(12.5)!!, 0.0)
+        assertEquals(12.5, MachineStepSelector.select6T13Feed(15.0)!!, 0.0)
+        assertEquals(125.0, MachineStepSelector.select6T13Feed(126.0)!!, 0.0)
+        assertEquals(1600.0, MachineStepSelector.select6T13Feed(1700.0)!!, 0.0)
+        assertNull(MachineStepSelector.select6T13Feed(12.4))
+    }
+
+    @Test
+    fun recognizesMachineNamesInLatinAndCyrillicVariants() {
+        assertEquals(true, MachineStepSelector.isFu400R("FU 400 R"))
+        assertEquals(true, MachineStepSelector.isFu400R("ФУ-400 Р"))
+        assertEquals(true, MachineStepSelector.is6T13_29("6Т13-29"))
+        assertEquals(true, MachineStepSelector.is6T13_29("6T13 29"))
+        assertEquals(false, MachineStepSelector.is6T13_29("6Т12-29"))
+    }
+
 }
