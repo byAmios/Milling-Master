@@ -1,0 +1,36 @@
+package com.byamios.millingmaster.domain
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class MillingReferenceTablesTest {
+    @Test
+    fun selectsConservativeHssAluminiumFeedFromTable626() {
+        assertEquals(
+            0.19,
+            MillingReferenceTables.aluminiumHssEndMillFeedPerTooth(16.0, 10.0)!!,
+            0.0001
+        )
+        // Between area rows, choose the next larger (more conservative) row.
+        assertEquals(
+            0.10,
+            MillingReferenceTables.aluminiumHssEndMillFeedPerTooth(16.0, 50.0)!!,
+            0.0001
+        )
+        // Between diameters, choose the next smaller diameter column.
+        assertEquals(
+            0.13,
+            MillingReferenceTables.aluminiumHssEndMillFeedPerTooth(19.0, 10.0)!!,
+            0.0001
+        )
+    }
+
+    @Test
+    fun returnsNullOutsideReferenceTableDomain() {
+        assertNull(MillingReferenceTables.aluminiumHssEndMillFeedPerTooth(7.0, 10.0))
+        assertNull(MillingReferenceTables.aluminiumHssEndMillFeedPerTooth(16.0, 1200.0))
+        assertNull(MillingReferenceTables.aluminiumHssEndMillFeedPerTooth(8.0, 80.0))
+        assertNull(MillingReferenceTables.aluminiumHssEndMillFeedPerTooth(Double.NaN, 10.0))
+    }
+}
