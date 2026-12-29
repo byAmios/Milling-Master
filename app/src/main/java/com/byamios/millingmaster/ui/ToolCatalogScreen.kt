@@ -21,7 +21,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,12 +32,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.byamios.millingmaster.data.MachineEntity
 import com.byamios.millingmaster.data.MillingDatabaseProvider
 import com.byamios.millingmaster.data.ToolEntity
-import com.byamios.millingmaster.data.WorkMaterialEntity
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.flow.first
 
 private val ToolPanel = Color(0xFF1B2228)
 private val ToolAccent = Color(0xFFFF9B42)
@@ -52,24 +48,6 @@ fun ToolCatalogScreen(padding: PaddingValues) {
     val scope = rememberCoroutineScope()
     var showEditor by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<ToolEntity?>(null) }
-
-    LaunchedEffect(database) {
-        if (database.machineDao().observeAll().first().isEmpty()) {
-            database.machineDao().insert(MachineEntity(name = "FSS 400R", model = "FSS 400R"))
-            database.machineDao().insert(MachineEntity(name = "6Т13-29", model = "6Т13-29"))
-        }
-        if (database.workMaterialDao().observeAll().first().isEmpty()) {
-            listOf("Сталь", "Чугун", "Медь", "Бронза", "Алюминий").forEach { name ->
-                database.workMaterialDao().insert(WorkMaterialEntity(name = name, groupName = "Материал"))
-            }
-        }
-        if (database.toolDao().observeAll().first().isEmpty()) {
-            database.toolDao().insert(ToolEntity(name = "Концевая фреза Р6М5", toolType = "Концевая фреза", toolMaterial = "Р6М5"))
-            database.toolDao().insert(ToolEntity(name = "Дисковая фреза Р6М5", toolType = "Дисковая фреза", toolMaterial = "Р6М5"))
-            database.toolDao().insert(ToolEntity(name = "Торцевая головка Ø200", toolType = "Торцевая головка", diameterMm = 200.0, insertCount = 12))
-            database.toolDao().insert(ToolEntity(name = "Торцевая головка Ø100", toolType = "Торцевая головка", diameterMm = 100.0, insertCount = 8, notes = "Количество пластин требует подтверждения"))
-        }
-    }
 
     Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp, vertical = 12.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
