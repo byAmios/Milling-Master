@@ -145,7 +145,7 @@ fun MaterialCatalogScreen(padding: PaddingValues) {
         Spacer(Modifier.height(12.dp))
         OutlinedTextField(search, { search = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Поиск по материалам") }, singleLine = true)
         Spacer(Modifier.height(10.dp))
-        val filteredMaterials = materials.filter { (it.name + " " + it.grade + " " + it.groupName + " " + it.notes).contains(search, ignoreCase = true) }
+        val filteredMaterials = materials.filter { (it.name + " " + it.grade + " " + it.groupName + " " + it.hardnessHB.orEmpty() + " " + it.notes).contains(search, ignoreCase = true) }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
             items(filteredMaterials, key = { it.id }) { material ->
                 Card(colors = CardDefaults.cardColors(containerColor = CatalogPanel), shape = RoundedCornerShape(16.dp)) {
@@ -153,6 +153,7 @@ fun MaterialCatalogScreen(padding: PaddingValues) {
                         Text(material.name, fontWeight = FontWeight.SemiBold)
                         if (material.grade.isNotBlank()) Text("Марка: ${material.grade}", color = CatalogMuted)
                         if (material.groupName.isNotBlank()) Text("Группа: ${material.groupName}", color = CatalogMuted)
+                        material.hardnessHB?.let { Text("Твёрдость: ${it} HB", color = CatalogMuted) }
                         if (material.notes.isNotBlank()) Text(material.notes, color = CatalogMuted)
                         Row {
                             TextButton(onClick = { editing = material; editorOpen = true }) { Text("Изменить") }
@@ -181,7 +182,10 @@ fun MaterialCatalogScreen(padding: PaddingValues) {
         var name by remember(editing) { mutableStateOf(editing?.name.orEmpty()) }
         var grade by remember(editing) { mutableStateOf(editing?.grade.orEmpty()) }
         var group by remember(editing) { mutableStateOf(editing?.groupName.orEmpty()) }
+        var hardnessText by remember(editing) { mutableStateOf(editing?.hardnessHB?.toString().orEmpty()) }
         var notes by remember(editing) { mutableStateOf(editing?.notes.orEmpty()) }
+        val hardnessValue = hardnessText.toIntOrNull()
+        val hardnessValid = hardnessText.isBlank() || (hardnessValue != null && hardnessValue in 1..1000)
         AlertDialog(
             onDismissRequest = { editorOpen = false },
             title = { Text(if (editing == null) "Новый материал" else "Изменить материал") },
@@ -189,13 +193,29 @@ fun MaterialCatalogScreen(padding: PaddingValues) {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(name, { name = it }, label = { Text("Материал") }, singleLine = true)
                     OutlinedTextField(grade, { grade = it }, label = { Text("Марка / обозначение") }, singleLine = true)
-                    OutlinedTextField(group, { group = it }, label = { Text("Группа") }, singleLine = true)
-                    OutlinedTextField(notes, { notes = it }, label = { Text("Примечания") })
+                    OutlinedTextField(group, { group = it }, label = { Text("Группа материала") }, singleLine = true)
+                    OutlinedTextField(
+                        hardnessText,
+                        { hardnessText = it.filter(Char::isDigit).take(4) },
+                        label = { Text("Твёрдость по Бринеллю HB") },
+                        supportingText = { Text("Заполняй только по сертификату, паспорту или фактическим данным. Не подставляй твёрдость по названию марки.") },
+                        singleLine = true,
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+                        isError = !hardnessValid
+                    )
+                    OutlinedTextField(notes, { notes = it }, label = { Text("Состояние / термообработка / примечания") })
                 }
             },
             confirmButton = {
-                Button(enabled = name.isNotBlank(), onClick = {
-                    val item = WorkMaterialEntity(editing?.id ?: 0L, name.trim(), grade.trim(), group.trim(), notes.trim())
+                Button(enabled = name.isNotBlank() && hardnessValid, onClick = {
+                    val item = WorkMaterialEntity(
+                        id = editing?.id ?: 0L,
+                        name = name.trim(),
+                        grade = grade.trim(),
+                        groupName = group.trim(),
+                        notes = notes.trim(),
+                        hardnessHB = hardnessValue
+                    )
                     scope.launch {
                         if (item.id == 0L) database.workMaterialDao().insert(item) else database.workMaterialDao().update(item)
                     }
