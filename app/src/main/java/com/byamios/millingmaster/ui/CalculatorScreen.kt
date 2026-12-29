@@ -214,6 +214,15 @@ fun CalculatorScreen(padding: PaddingValues) {
     } else null
     val recommendedFz = referenceFz ?: estimatedFz
 
+    val hardGeometryIssue = when {
+        isSolidEndMill && overhangCorrection == null ->
+            "Отношение вылета L/D больше 5. Для такого вылета поправки справочника не заданы — расчёт остановлен."
+        areaProduct != null && referenceMaxArea != null &&
+            areaProduct > referenceMaxArea * limitCorrection25 *
+                (if (operationType == "Паз") 0.5 else 1.0) ->
+            "Произведение ap×ae превышает предел таблицы 6.23. Раздели обработку на несколько проходов."
+        else -> null
+    }
     val geometryInputIssue = when {
         (axialDepthText.isNotBlank() && (axialDepth == null || !axialDepth.isFinite() || axialDepth <= 0.0)) ->
             "Глубина ap должна быть положительным числом."
@@ -223,8 +232,11 @@ fun CalculatorScreen(padding: PaddingValues) {
             "Для проверки нагрузки введи и глубину ap, и ширину ae."
         (overhangText.isNotBlank() && (overhang == null || !overhang.isFinite() || overhang <= 0.0)) ->
             "Вылет L должен быть положительным числом."
+        hardGeometryIssue != null -> hardGeometryIssue
         referenceFzIssue != null && !allowEstimatedProfiles -> referenceFzIssue
         tableGeometryIssue != null && referenceFzCandidate && !allowEstimatedProfiles -> tableGeometryIssue
+        isSolidEndMill && !allowEstimatedProfiles && referenceTable == null ->
+            "Для выбранного сочетания пока нет подключённой табличной подачи. Включи оценочный профиль только для приблизительного расчёта."
         else -> null
     }
     val isFu400R = MachineStepSelector.isFu400R(machine?.name, machine?.model)
@@ -292,6 +304,8 @@ fun CalculatorScreen(padding: PaddingValues) {
         effectiveTeeth == null -> "Для выбранной фрезы не задано эффективное число зубьев Zc. Введи его вручную в поле ниже."
         effectiveTeeth <= 0 -> "Эффективное число зубьев Zc должно быть целым числом больше нуля."
         !isSolidEndMill -> "Для дисковых, торцевых, цилиндрических, угловых и корпусных фрез нужны отдельные таблицы. Универсальный профиль концевой фрезы к ним не применяется."
+        referenceTable == null && !allowEstimatedProfiles ->
+            "Для этой комбинации пока нет полностью оцифрованной таблицы. Сталь HB 179–229 имеет отдельную таблицу 6.25, но она ещё не подключена. Включи оценочный профиль только если согласен на приблизительные Vc и fz."
         preset == null -> "Не удалось определить профиль. Проверь материал заготовки и точную марку режущей части."
         recommendedVc == null || !recommendedVc.isFinite() || recommendedVc <= 0.0 -> "Не удалось определить скорость резания для выбранного материала."
         recommendedFz == null || !recommendedFz.isFinite() || recommendedFz <= 0.0 ->
@@ -627,20 +641,16 @@ private fun endMillReferenceMaxArea(
 }
 
 private fun cuttingPreset(material: WorkMaterialEntity, tool: ToolEntity?): CuttingPreset? {
+    val toolType = tool?.toolType.orEmpty()
+    if (!toolType.contains("концев", ignoreCase = true) ||
+        toolType.contains("корпус", ignoreCase = true) ||
+        toolType.contains("пластин", ignoreCase = true)
+    ) return null
+
     val materialText = "${material.name} ${material.grade} ${material.groupName}".lowercase()
     val toolMaterialText = "${tool?.toolMaterial.orEmpty()} ${tool?.insertGrade.orEmpty()}".lowercase()
-    val carbide = listOf(
-        "твердосплав", "твёрдосплав", "твердый сплав", "твёрдый сплав",
-        "карбид",
-        "т5к10", "т15к6", "т14к8", "тт7к12", "тт20к9", "т30к4", "т5к12в",
-        "вк4", "вк6", "вк8", "вк10", "вк3м", "вк6м", "вк8в"
-    ).any { toolMaterialText.contains(it) } ||
-        Regex("""\bвк\d+[а-яё]*\b""").containsMatchIn(toolMaterialText)
-    val hss = listOf(
-        "р6м5", "10р6м5", "р6м3", "р18", "р9", "р12",
-        "р9ф2к10", "р9м4к8", "р18ф2к5", "р10ф5к5",
-        "быстрореж", "hss", "m2"
-    ).any { toolMaterialText.contains(it) }
+    val carbide = isCarbideCutterMaterial(tool)
+    val hss = isHssCutterMaterial(tool)
     // Never assume an unknown insert/tool material is HSS: that can select
     // a completely inappropriate cutting-speed and feed profile.
     if (!carbide && !hss) return null
