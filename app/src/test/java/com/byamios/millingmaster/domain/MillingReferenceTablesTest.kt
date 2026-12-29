@@ -11,7 +11,7 @@ class MillingReferenceTablesTest {
             65.0,
             MillingReferenceTables.maximumEndMillAreaProduct(
                 8.0,
-                EndMillWorkpieceFamily.STRUCTURAL_STEEL,
+                EndMillWorkpieceFamily.STEEL_AND_CAST_IRON,
                 EndMillSubstrate.HSS
             )!!,
             0.0
@@ -19,16 +19,25 @@ class MillingReferenceTablesTest {
         assertNull(
             MillingReferenceTables.maximumEndMillAreaProduct(
                 8.0,
-                EndMillWorkpieceFamily.STRUCTURAL_STEEL,
+                EndMillWorkpieceFamily.STEEL_AND_CAST_IRON,
                 EndMillSubstrate.CARBIDE
             )
+        )
+        assertEquals(
+            100.0,
+            MillingReferenceTables.maximumEndMillAreaProduct(
+                16.0,
+                EndMillWorkpieceFamily.STEEL_AND_CAST_IRON,
+                EndMillSubstrate.CARBIDE
+            )!!,
+            0.0
         )
         assertEquals(
             140.0,
             MillingReferenceTables.maximumEndMillAreaProduct(
                 16.0,
-                EndMillWorkpieceFamily.STRUCTURAL_STEEL,
-                EndMillSubstrate.CARBIDE
+                EndMillWorkpieceFamily.STEEL_AND_CAST_IRON,
+                EndMillSubstrate.HSS
             )!!,
             0.0
         )
@@ -77,20 +86,20 @@ class MillingReferenceTablesTest {
             MillingReferenceTables.aluminiumHssEndMillFeedPerTooth(8.0, 45.0)!!,
             0.0001
         )
-        // The D=8 and D=12 cells are blank at ap×ae=65; at 80 the
-        // corresponding cells are 0.03 and 0.06 mm/tooth.
-        assertNull(MillingReferenceTables.aluminiumHssEndMillFeedPerTooth(8.0, 65.0))
-        assertNull(MillingReferenceTables.aluminiumHssEndMillFeedPerTooth(12.0, 65.0))
+        // The D=8 and D=12 cells are 0.03 and 0.06 mm/tooth at ap×ae=65;
+        // those cells are blank at 80 and must not be shifted to the next row.
         assertEquals(
             0.03,
-            MillingReferenceTables.aluminiumHssEndMillFeedPerTooth(8.0, 80.0)!!,
+            MillingReferenceTables.aluminiumHssEndMillFeedPerTooth(8.0, 65.0)!!,
             0.0001
         )
         assertEquals(
             0.06,
-            MillingReferenceTables.aluminiumHssEndMillFeedPerTooth(12.0, 80.0)!!,
+            MillingReferenceTables.aluminiumHssEndMillFeedPerTooth(12.0, 65.0)!!,
             0.0001
         )
+        assertNull(MillingReferenceTables.aluminiumHssEndMillFeedPerTooth(8.0, 80.0))
+        assertNull(MillingReferenceTables.aluminiumHssEndMillFeedPerTooth(12.0, 80.0))
         // Restored the D=12 cell at 140 mm².
         assertEquals(
             0.04,
@@ -126,7 +135,7 @@ class MillingReferenceTablesTest {
             0.0001
         )
         assertEquals(
-            0.04032,
+            0.0448,
             MillingReferenceTables.applyEndMillFeedCorrections(0.10, 4.0, false, true)!!,
             0.0001
         )
@@ -180,6 +189,13 @@ class MillingReferenceTablesTest {
     }
 
     @Test
+    fun table628RequiresTheSpecifiedCoolantCondition() {
+        assertEquals(true, MillingReferenceTables.isTable628CoolantSupported("СОЖ"))
+        assertEquals(false, MillingReferenceTables.isTable628CoolantSupported("Без СОЖ"))
+        assertEquals(false, MillingReferenceTables.isTable628CoolantSupported("Воздух"))
+    }
+
+    @Test
     fun looksUpHssStructuralSteelSpeedFromTable628Conservatively() {
         assertEquals(
             54.0,
@@ -199,7 +215,7 @@ class MillingReferenceTablesTest {
     @Test
     fun appliesTable628SteelGroupHardnessCrustDiameterAndToolLifeFactors() {
         assertEquals(
-            90.0,
+            100.0,
             MillingReferenceTables.correctHssStructuralSteelVc(
                 baseVc = 100.0,
                 steelGroupFactor = 1.0,
@@ -211,7 +227,7 @@ class MillingReferenceTablesTest {
             0.0001
         )
         assertEquals(
-            21.15072,
+            23.5008,
             MillingReferenceTables.correctHssStructuralSteelVc(
                 baseVc = 54.0,
                 steelGroupFactor = 0.8,
