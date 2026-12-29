@@ -71,7 +71,8 @@ fun CalculatorScreen(padding: PaddingValues) {
     var selectedMachine by remember { mutableStateOf<MachineEntity?>(null) }
     var selectedMaterial by remember { mutableStateOf<WorkMaterialEntity?>(null) }
     var selectedTool by remember { mutableStateOf<ToolEntity?>(null) }
-    var diameter by remember { mutableStateOf("16") }
+    var diameterInput by remember { mutableStateOf<String?>(null) }
+    var diameterInputToolId by remember { mutableStateOf<Long?>(null) }
     var teethInput by remember { mutableStateOf<String?>(null) }
     var teethInputToolId by remember { mutableStateOf<Long?>(null) }
     var coolant by remember { mutableStateOf("Без СОЖ") }
@@ -91,8 +92,13 @@ fun CalculatorScreen(padding: PaddingValues) {
         }
         ?: tools.firstOrNull { it.toolMaterial.contains("Р6М5", true) }
         ?: tools.firstOrNull()
-    val diameterValue = diameter.replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() && it > 0.0 }
-    val catalogTeeth = tool?.cuttingEdges ?: tool?.insertCount
+    // Follow the selected tool's catalogue diameter unless the user overrides it.
+    val activeDiameterInput = diameterInput.takeIf { diameterInputToolId == tool?.id }
+    val diameterText = activeDiameterInput ?: (tool?.diameterMm?.toString() ?: "16")
+    val diameterValue = diameterText.replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() && it > 0.0 }
+    // Insert count is not automatically treated as effective teeth Zc.
+    // The operator must enter Zc for a face mill/insert head.
+    val catalogTeeth = tool?.cuttingEdges
     // null means "use the catalogue value"; an empty string is a deliberate
     // temporary blank while the user edits the field and must not silently restore it.
     val activeTeethInput = teethInput.takeIf { teethInputToolId == tool?.id }
@@ -221,15 +227,21 @@ fun CalculatorScreen(padding: PaddingValues) {
                     options = tools.map { it to it.name },
                     onSelect = {
                         selectedTool = it
+                        diameterInput = null
+                        diameterInputToolId = it.id
                         teethInput = null
                         teethInputToolId = it.id
                     }
                 )
                 OutlinedTextField(
-                    value = diameter,
-                    onValueChange = { diameter = it.filter { ch -> ch.isDigit() || ch == ',' || ch == '.' } },
+                    value = diameterText,
+                    onValueChange = {
+                        diameterInputToolId = tool?.id
+                        diameterInput = it.filter { ch -> ch.isDigit() || ch == ',' || ch == '.' }
+                    },
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Диаметр фрезы, мм") },
+                    label = { Text("Рабочий диаметр резания Dcap, мм") },
+                    supportingText = { Text("Для обычной концевой фрезы обычно равен номинальному диаметру. Для круглых пластин и некоторых торцевых головок используй эффективный диаметр на фактической глубине резания.") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
                 )
@@ -240,8 +252,8 @@ fun CalculatorScreen(padding: PaddingValues) {
                         teethInput = it.filter(Char::isDigit)
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Количество зубьев фрезы") },
-                    supportingText = { Text("Укажи фактическое число режущих зубьев или пластин. Значение из карточки инструмента можно изменить.") },
+                    label = { Text("Эффективное число зубьев Zc") },
+                    supportingText = { Text("Для концевой фрезы — число режущих зубьев. Для головки со сменными пластинами — эффективное число зубьев в работе, а не автоматически общее количество пластин.") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                 )
