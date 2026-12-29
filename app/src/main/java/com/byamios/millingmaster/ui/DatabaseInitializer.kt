@@ -27,7 +27,7 @@ fun DatabaseInitializer() {
                 MachineEntity(
                     name = "FU 400 R",
                     model = "FU 400 R",
-                    notes = "Горизонтально-фрезерный. 18 ступеней шпинделя: 28–1400 об/мин; 18 ступеней подачи X/Y: 16–800 мм/мин."
+                    notes = "Горизонтально-фрезерный. 18 ступеней шпинделя: 28–1400 об/мин; 18 ступеней подачи: 16–800 мм/мин."
                 )
             )
         } else if (fuMachine.name.contains("FSS", ignoreCase = true) ||
