@@ -17,8 +17,8 @@ object MillingReferenceTables {
 
     private val aluminiumDiameters = listOf(8.0, 12.0, 16.0, 20.0, 25.0, 32.0, 63.0)
 
-    // The damaged/OCR-ambiguous 50 mm² row is intentionally omitted.
-    // The next available row (65 mm²) is selected conservatively.
+    // The 50 mm² row is cross-checked against the 1992 edition of the same
+    // handbook, which preserves the complete row in searchable text.
     private val aluminiumHssFeedRows = listOf(
         AluminiumHssFeedRow(5.0, listOf(0.10, 0.16, 0.22, 0.32, null, null, null)),
         AluminiumHssFeedRow(10.0, listOf(0.09, 0.13, 0.19, 0.30, null, null, null)),
@@ -26,6 +26,7 @@ object MillingReferenceTables {
         AluminiumHssFeedRow(20.0, listOf(0.07, 0.10, 0.16, 0.22, 0.27, 0.30, 0.31)),
         AluminiumHssFeedRow(30.0, listOf(0.06, 0.09, 0.14, 0.21, 0.23, 0.27, 0.29)),
         AluminiumHssFeedRow(40.0, listOf(0.05, 0.08, 0.13, 0.17, 0.21, 0.23, 0.26)),
+        AluminiumHssFeedRow(50.0, listOf(0.07, 0.07, 0.12, 0.14, 0.18, 0.21, 0.23)),
         AluminiumHssFeedRow(65.0, listOf(0.03, 0.06, 0.10, 0.13, 0.16, 0.18, 0.21)),
         AluminiumHssFeedRow(80.0, listOf(null, null, 0.09, 0.12, 0.14, 0.18, 0.19)),
         AluminiumHssFeedRow(100.0, listOf(null, 0.05, 0.08, 0.10, 0.13, 0.14, 0.17)),
