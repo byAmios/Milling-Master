@@ -337,8 +337,10 @@ private fun <T> Selector(
                 DropdownMenuItem(
                     text = { Text(title, color = MaterialTheme.colorScheme.onSurface) },
                     onClick = {
-                        onSelect(value)
+                        // Close the popup before changing calculator state to avoid
+                        // keeping a stale menu anchor during recomposition.
                         expanded = false
+                        onSelect(value)
                     },
                     contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding
                 )
