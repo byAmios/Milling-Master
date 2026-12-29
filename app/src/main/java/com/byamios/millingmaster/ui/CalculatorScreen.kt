@@ -247,7 +247,7 @@ fun CalculatorScreen(padding: PaddingValues) {
             "Произведение ap×ae превышает предел таблицы 6.23. Раздели обработку на несколько проходов."
         else -> null
     }
-    val geometryInputIssue = when {
+    val geometryInputIssue = if (manualMode) null else when {
         (axialDepthText.isNotBlank() && (axialDepth == null || !axialDepth.isFinite() || axialDepth <= 0.0)) ->
             "Глубина ap должна быть положительным числом."
         (radialWidthText.isNotBlank() && (radialWidth == null || !radialWidth.isFinite() || radialWidth <= 0.0)) ->
@@ -292,7 +292,7 @@ fun CalculatorScreen(padding: PaddingValues) {
         selectedRpmStep * effectiveTeeth * recommendedFz
     } else null
     val selectedFeedStep = if ((is6T13 && feedAxis == "Z") ||
-        (isEndMill && operationType == "Вертикальное врезание" && !manualMode) ||
+        (isEndMill && operationType == "Вертикальное врезание") ||
         geometryInputIssue != null || (referenceFzIssue != null && !allowEstimatedProfiles && !manualMode)
     ) {
         null
@@ -321,7 +321,7 @@ fun CalculatorScreen(padding: PaddingValues) {
         machine == null -> "Добавь станок в каталоге «Станки»."
         geometryInputIssue != null -> geometryInputIssue
         referenceFzIssue != null && !allowEstimatedProfiles && !manualMode -> referenceFzIssue
-        isEndMill && operationType == "Вертикальное врезание" && !manualMode -> "Для вертикального врезания нужна отдельная табличная подача SBP из таблицы 6.27. Пока этот режим не выдаётся как обычная рабочая подача."
+        isEndMill && operationType == "Вертикальное врезание" -> "Для вертикального врезания нужна отдельная табличная подача SBP из таблицы 6.27. Пока этот режим не выдаётся как обычная рабочая подача."
         is6T13 && feedAxis == "Z" -> "Для оси Z 6Т13-29 известен максимум 530 мм/мин, но точные ступени не подтверждены. Автоматический подбор для Z отключён."
         material == null -> "Добавь материал заготовки в каталоге «Материалы»."
         tool == null -> "Добавь фрезу в каталоге «Инструмент»."
@@ -714,16 +714,17 @@ private fun endMillReferenceMaxArea(
     val index = diameters.indexOfLast { it <= diameterMm }
     if (index < 0) return null
     val isAluminium = workMaterialText.contains("алю")
-    val isCastIron = workMaterialText.contains("чуг")
+    // Table 6.23 contains structural steels and aluminium alloys only.
+    // It does not provide a cast-iron column.
     val isStructuralSteel = workMaterialText.contains("сталь") && !workMaterialText.contains("нержав")
-    if (!isAluminium && !isCastIron && !isStructuralSteel) return null
+    if (!isAluminium && !isStructuralSteel) return null
 
     val values = when {
         isAluminium && isHss -> listOf(100.0, 140.0, 200.0, 300.0, 400.0, 600.0, 1000.0)
         isAluminium && isCarbide -> return null // table 6.23 does not provide this combination
-        (isCastIron || isStructuralSteel) && isHss ->
+        isStructuralSteel && isHss ->
             listOf(65.0, 100.0, 140.0, 200.0, 300.0, 400.0, 600.0)
-        (isCastIron || isStructuralSteel) && isCarbide ->
+        isStructuralSteel && isCarbide ->
             listOf(0.0, 65.0, 100.0, 140.0, 200.0, 300.0, 400.0)
         else -> return null
     }
