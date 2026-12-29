@@ -149,11 +149,11 @@ fun CalculatorScreen(padding: PaddingValues) {
     }
     val referenceFzCandidate = referenceTable != null
 
+    // Table 6.23 has no cast-iron column: only structural steel and
+    // aluminium alloys with the listed cutter substrates.
     val workpieceFamily = when {
-        isCastIronWorkpiece -> EndMillWorkpieceFamily.STRUCTURAL_STEEL_OR_CAST_IRON
         isAluminiumWorkpiece -> EndMillWorkpieceFamily.ALUMINIUM_ALLOY
-        workMaterialText.contains("сталь") && !workMaterialText.contains("нержав") ->
-            EndMillWorkpieceFamily.STRUCTURAL_STEEL_OR_CAST_IRON
+        isStructuralSteelWorkpiece -> EndMillWorkpieceFamily.STRUCTURAL_STEEL
         else -> null
     }
     val cutterSubstrate = when {
