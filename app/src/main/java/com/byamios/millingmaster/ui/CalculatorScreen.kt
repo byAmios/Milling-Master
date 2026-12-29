@@ -41,6 +41,8 @@ import com.byamios.millingmaster.data.MachineEntity
 import com.byamios.millingmaster.data.MillingDatabaseProvider
 import com.byamios.millingmaster.data.ToolEntity
 import com.byamios.millingmaster.data.WorkMaterialEntity
+import com.byamios.millingmaster.domain.Card86Input
+import com.byamios.millingmaster.domain.Card86ReferenceTable
 import com.byamios.millingmaster.domain.MillingCalculator
 import com.byamios.millingmaster.domain.MillingInput
 import com.byamios.millingmaster.domain.MillingReferenceTables
@@ -94,6 +96,10 @@ fun CalculatorScreen(padding: PaddingValues) {
     var table628FzText by remember { mutableStateOf("") }
     var table628ToolLifeMinutes by remember { mutableStateOf(60) }
     var table628SurfaceHasCrust by remember { mutableStateOf(false) }
+    var table86Mode by remember { mutableStateOf(false) }
+    var table86FzText by remember { mutableStateOf("") }
+    var table86ToolLifeMinutes by remember { mutableStateOf(60) }
+    var table86SurfaceHasCrust by remember { mutableStateOf(false) }
 
     // Resolve selected records against the live database lists: a deleted item
     // must not remain silently usable through stale Compose state.
@@ -136,6 +142,11 @@ fun CalculatorScreen(padding: PaddingValues) {
     val isStructuralSteelWorkpiece = workMaterialText.contains("сталь") &&
         !workMaterialText.contains("нержав")
     val isStandardHssTool = isStandardHssCutterMaterial(tool)
+    val card86ToolGradeText = "${tool?.toolMaterial.orEmpty()} ${tool?.insertGrade.orEmpty()}"
+    val card86MaterialGrade = material?.grade.orEmpty()
+    val isCard86MaterialCandidate = listOf("медь", "бронз", "алюм", "ак").any {
+        workMaterialText.contains(it)
+    } || Card86ReferenceTable.materialFactor(card86MaterialGrade) != null
     val table628SteelGroupFactor = material?.groupName?.let(::structuralSteelGroupVcFactor)
     val areaProduct = if (axialDepth != null && radialWidth != null) axialDepth * radialWidth else null
     val overhangRatio = if (overhang != null && diameterValue != null) overhang / diameterValue else null
@@ -258,6 +269,49 @@ fun CalculatorScreen(padding: PaddingValues) {
         else -> null
     } else null
 
+    val table86Fz = table86FzText.replace(',', '.').toDoubleOrNull()
+        ?.takeIf { it.isFinite() && it > 0.0 }
+    val table86Result = if (
+        table86Mode && diameterValue != null && effectiveTeeth != null &&
+        effectiveTeeth > 0 && axialDepth != null && radialWidth != null && table86Fz != null
+    ) {
+        Card86ReferenceTable.calculate(
+            Card86Input(
+                diameterMm = diameterValue,
+                effectiveTeeth = effectiveTeeth,
+                widthMm = axialDepth,
+                depthMm = radialWidth,
+                feedPerToothMm = table86Fz,
+                workpieceGrade = card86MaterialGrade,
+                toolGrade = card86ToolGradeText,
+                toolLifeMinutes = table86ToolLifeMinutes,
+                surfaceHasCrust = table86SurfaceHasCrust,
+                coolantUsed = coolant == "СОЖ"
+            )
+        )
+    } else null
+    val table86Issue = if (!table86Mode) null else when {
+        !isSolidEndMill -> "Карта 86 предназначена для цельных концевых HSS-фрез."
+        !isHssTool -> "Карта 86 предназначена только для HSS-фрез."
+        operationType == "Паз" ->
+            "Карта 86 относится к плоскостям, уступам и контурам. Для пазов нужна отдельная карта 87; она пока не подключена."
+        operationType == "Вертикальное врезание" ->
+            "Карта 86 не предназначена для вертикального врезания."
+        Card86ReferenceTable.materialFactor(card86MaterialGrade) == null ->
+            "Карта 86 не содержит чистую медь и произвольные марки сплавов. Укажи точную марку из перечня карты: Бр.АЖН10-10-4-4, Бр.ОС10-10, АК4/АК6/АК8, АЛ2/АЛ4/АЛ5, Д1/Д20/АЛ9/Д16, В93/В95/АЛ8/АЛ19, МЛ5/МА14/АМц или АМг/АМг6/МА2."
+        Card86ReferenceTable.toolGradeFactor(card86ToolGradeText) == null ->
+            "Карта 86 содержит только Р6М5, Р12 и Р6М3. Для HSS-E/кобальтовой стали или другой марки нужен отдельный источник."
+        axialDepth == null || radialWidth == null ->
+            "Для карты 86 введи ширину B вдоль оси фрезы и глубину t поперёк оси."
+        table86Fz == null ->
+            "Введи подтверждённую подачу Sz на зуб из карты 79/80 или паспорта фрезы."
+        diameterValue == null || effectiveTeeth == null || effectiveTeeth <= 0 ->
+            "Для карты 86 нужны диаметр D и фактическое число зубьев Z."
+        table86Result == null ->
+            "Для сочетания D, Z, B, t и Sz нет подходящей строки карты 86. Не используй строку с другим числом зубьев или за пределами таблицы."
+        else -> null
+    }
+
     val table628Fz = table628FzText.replace(',', '.').toDoubleOrNull()
         ?.takeIf { it.isFinite() && it in 0.02..0.25 }
     val table628BaseVc = if (
@@ -301,6 +355,7 @@ fun CalculatorScreen(padding: PaddingValues) {
     val recommendedVc = when {
         manualMode -> manualVc
         table628Mode -> table628Vc
+        table86Mode -> table86Result?.cuttingSpeedMMin
         allowEstimatedProfiles -> preset?.vc
         else -> null
     }
@@ -308,13 +363,14 @@ fun CalculatorScreen(padding: PaddingValues) {
     val recommendedFz = when {
         manualMode -> manualFz
         table628Mode -> table628Fz
+        table86Mode -> table86Fz
         referenceFz != null -> referenceFz
         allowEstimatedProfiles -> estimatedFz
         else -> null
     }
 
     val hardGeometryIssue = when {
-        !manualMode && isSolidEndMill && overhangCorrection == null ->
+        !manualMode && !table86Mode && isSolidEndMill && overhangCorrection == null ->
             "Отношение вылета L/D больше 5. Для справочной поправки такой вылет не предусмотрен."
         referenceMaxArea != null && areaProduct != null &&
             areaProduct > referenceMaxArea * limitCorrection25 *
@@ -334,9 +390,10 @@ fun CalculatorScreen(padding: PaddingValues) {
         hardGeometryIssue != null -> hardGeometryIssue
         manualMode && manualInputIssue != null -> manualInputIssue
         table628Mode && table628Issue != null -> table628Issue
-        !manualMode && !table628Mode && referenceFzIssue != null && !allowEstimatedProfiles -> referenceFzIssue
-        !manualMode && !table628Mode && tableGeometryIssue != null && referenceFzCandidate && !allowEstimatedProfiles -> tableGeometryIssue
-        isSolidEndMill && !allowEstimatedProfiles && !manualMode && !table628Mode && referenceTable == null ->
+        table86Mode && table86Issue != null -> table86Issue
+        !manualMode && !table628Mode && !table86Mode && referenceFzIssue != null && !allowEstimatedProfiles -> referenceFzIssue
+        !manualMode && !table628Mode && !table86Mode && tableGeometryIssue != null && referenceFzCandidate && !allowEstimatedProfiles -> tableGeometryIssue
+        isSolidEndMill && !allowEstimatedProfiles && !manualMode && !table628Mode && !table86Mode && referenceTable == null ->
             "Для выбранного сочетания пока нет подключённой табличной подачи. Включи оценочный профиль только для приблизительного расчёта."
         else -> null
     }
@@ -369,7 +426,7 @@ fun CalculatorScreen(padding: PaddingValues) {
     } else null
     val selectedFeedStep = if ((is6T13 && feedAxis == "Z") ||
         (isEndMill && operationType == "Вертикальное врезание") ||
-        geometryInputIssue != null || (referenceFzIssue != null && !allowEstimatedProfiles && !manualMode && !table628Mode)
+        geometryInputIssue != null || (referenceFzIssue != null && !allowEstimatedProfiles && !manualMode && !table628Mode && !table86Mode)
     ) {
         null
     } else {
@@ -398,6 +455,7 @@ fun CalculatorScreen(padding: PaddingValues) {
         geometryInputIssue != null -> geometryInputIssue
         referenceFzIssue != null && !allowEstimatedProfiles && !manualMode && !table628Mode -> referenceFzIssue
         table628Mode && table628Issue != null -> table628Issue
+        table86Mode && table86Issue != null -> table86Issue
         isEndMill && operationType == "Вертикальное врезание" && !manualMode -> "Для вертикального врезания нужна отдельная табличная подача SBP из таблицы 6.27. В ручном режиме можно ввести паспортные Vc/fz, но геометрия и ограничения станка всё равно проверяются."
         is6T13 && feedAxis == "Z" -> "Для оси Z 6Т13-29 известен максимум 530 мм/мин, но точные ступени не подтверждены. Автоматический подбор для Z отключён."
         material == null -> "Добавь материал заготовки в каталоге «Материалы»."
