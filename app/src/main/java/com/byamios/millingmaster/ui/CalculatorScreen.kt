@@ -122,18 +122,15 @@ fun CalculatorScreen(padding: PaddingValues) {
     val isHssTool = isHssCutterMaterial(tool)
     val isCarbideTool = isCarbideCutterMaterial(tool)
     val workMaterialText = "${material?.name.orEmpty()} ${material?.grade.orEmpty()} ${material?.groupName.orEmpty()}".lowercase()
-    val isCastIronWorkpiece = workMaterialText.contains("чуг")
     val isAluminiumWorkpiece = workMaterialText.contains("алю")
     val areaProduct = if (axialDepth != null && radialWidth != null) axialDepth * radialWidth else null
     val overhangRatio = if (overhang != null && diameterValue != null) overhang / diameterValue else null
 
-    // Tables 6.24 and 6.26 are the only fully integrated end-mill feed tables:
-    // cast iron (HSS/carbide) and aluminium alloys (HSS), respectively.
-    val referenceTable = when {
-        isSolidEndMill && isCastIronWorkpiece && (isHssTool || isCarbideTool) -> "6.24"
-        isSolidEndMill && isAluminiumWorkpiece && isHssTool -> "6.26"
-        else -> null
-    }
+    // Only the HSS end-mill / aluminium-alloy feed matrix (table 6.26)
+    // has been fully transcribed and checked cell-by-cell. Table 6.24 is
+    // deliberately not enabled until its separate HSS/carbide blocks are
+    // transcribed independently.
+    val referenceTable = if (isSolidEndMill && isAluminiumWorkpiece && isHssTool) "6.26" else null
     val referenceFzCandidate = referenceTable != null
 
     val referenceMaxArea = if (isSolidEndMill &&
@@ -142,19 +139,16 @@ fun CalculatorScreen(padding: PaddingValues) {
         endMillReferenceMaxArea(diameterValue, workMaterialText, isHssTool, isCarbideTool)
     } else null
 
-    // Table 6.24 feed corrections: L/D, tooth construction and operation.
-    // Unknown tooth construction is treated conservatively as fine-toothed
-    // for the optional estimate path, but must be selected for handbook mode.
+    // The correction factors printed beside tables 6.24–6.26 are applied
+    // to the table 6.26 base feed. They are not generic estimates.
     val overhangCorrection = when {
         !isSolidEndMill -> 1.0
-        overhangRatio == null -> 0.8
+        overhangRatio == null -> 1.0
         overhangRatio <= 2.0 -> 1.0
         overhangRatio <= 3.0 -> 0.9
         overhangRatio <= 5.0 -> 0.8
         else -> null
     }
-    val operationCorrection = if (isSolidEndMill && operationType == "Паз") 0.8 else 1.0
-    val fineToothCorrection = if (isSolidEndMill && toothConstruction != "Крупные") 0.7 else 1.0
 
     // Table 6.23: reduce the ap*ae limit by 25% for counter-milling OR
     // extended cutters (L/D > 3...4); reduce it by a further factor 2 for slots.
@@ -174,7 +168,7 @@ fun CalculatorScreen(padding: PaddingValues) {
         referenceFzCandidate && toothConstruction == "Не указано" ->
             "Для табличной подачи выбери конструкцию зубьев: крупные или мелкие."
         referenceFzCandidate && cuttingPass != "Черновая" ->
-            "Таблицы 6.24 и 6.26 относятся к черновому фрезерованию. Для чистовой обработки нужна отдельная таблица/данные изготовителя."
+            "Таблица 6.26 относится к черновому фрезерованию. Для чистовой обработки нужна отдельная таблица/данные изготовителя."
         referenceFzCandidate && axialDepth != null && diameterValue != null && axialDepth >= diameterValue ->
             "Таблица для концевых фрез требует глубину ap меньше диаметра D."
         isSolidEndMill && overhangCorrection == null ->
@@ -186,32 +180,39 @@ fun CalculatorScreen(padding: PaddingValues) {
         else -> null
     }
 
-    val referenceFz = when {
+    val referenceFzBase = when {
         tableGeometryIssue != null || areaProduct == null || diameterValue == null -> null
-        referenceTable == "6.24" -> MillingReferenceTables.castIronEndMillFeedPerTooth(
-            diameterMm = diameterValue,
-            areaProductMm2 = areaProduct
-        )
         referenceTable == "6.26" -> MillingReferenceTables.aluminiumHssEndMillFeedPerTooth(
             diameterMm = diameterValue,
             areaProductMm2 = areaProduct
         )
         else -> null
     }
+    val referenceFz = referenceFzBase?.let { base ->
+        MillingReferenceTables.applyEndMillFeedCorrections(
+            baseFeedPerTooth = base,
+            overhangToDiameter = overhangRatio ?: return@let null,
+            coarseTeeth = toothConstruction == "Крупные",
+            slotMilling = operationType == "Паз"
+        )
+    }
     val referenceFzIssue = when {
         referenceTable == null -> null
         tableGeometryIssue != null -> tableGeometryIssue
+        referenceFzBase == null ->
+            "Для этих D и ap×ae в таблице $referenceTable нет числовой ячейки. Приложение не будет подменять отсутствующие данные."
         referenceFz == null ->
-            "Для этих D и ap×ae в таблице $referenceTable нет числовой ячейки. Приложение не будет подставлять соседнее отсутствующее значение."
+            "Для заданного вылета L/D отсутствует применимая поправка подачи в справочнике."
         else -> null
     }
 
-    // Speed Vc is still an estimate for the integrated table-feed cases.
-    // The table-driven fz is exact to the handbook cell; Vc is not.
+    // Speed Vc is still an estimate for the table 6.26 combination.
+    // The base fz comes from the handbook cell and is multiplied by the
+    // separately documented L/D, tooth-construction and slot factors.
     val recommendedVc = if (referenceFz != null || allowEstimatedProfiles) preset?.vc else null
-    val estimatedFz = if (allowEstimatedProfiles && preset != null) {
-        preset.baseFz * (overhangCorrection ?: 0.8) * operationCorrection * fineToothCorrection
-    } else null
+    // Family-level estimates are shown only after explicit user opt-in.
+    // Do not silently add handbook correction factors to a non-tabulated guess.
+    val estimatedFz = if (allowEstimatedProfiles) preset?.baseFz else null
     val recommendedFz = referenceFz ?: estimatedFz
 
     val hardGeometryIssue = when {
@@ -536,13 +537,13 @@ fun CalculatorScreen(padding: PaddingValues) {
                     Text(preset.sourceLabel, color = CalculatorMuted, style = MaterialTheme.typography.bodySmall)
                     if (referenceFz != null) {
                         Text(
-                            "fz взята из таблицы $referenceTable Косовского (2001), по ap×ae и диаметру; применены поправки к вылету, конструкции зубьев и пазу.",
+                            "Базовая fz взята из таблицы 6.26 Косовского (2001) по ap×ae и диаметру. Затем применены отдельные коэффициенты: вылет L/D, крупные/мелкие зубья и паз (таблица поправок к 6.24).",
                             color = CalculatorMuted,
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
                     Text(preset.note, color = CalculatorMuted, style = MaterialTheme.typography.bodySmall)
-                    Text("Vc в текущей версии остаётся оценочной скоростью. Табличная fz доступна для HSS/твердосплавных концевых фрез по чугуну (6.24) и HSS-концевых фрез по алюминиевым сплавам (6.26). Для остальных комбинаций численный режим выдаётся только после ручного включения оценочного профиля. Универсальная поправка СОЖ не применяется.", color = CalculatorMuted, style = MaterialTheme.typography.bodySmall)
+                    Text("Vc в текущей версии остаётся оценочной скоростью. Табличная fz подключена только для HSS-концевых фрез по алюминиевым сплавам (6.26), с поправками по вылету, конструкции зубьев и пазу. Для чугуна, сталей, меди, других типов фрез и чистовой обработки точные таблицы ещё не подключены; оценку можно включить вручную. Универсальная поправка СОЖ не применяется.", color = CalculatorMuted, style = MaterialTheme.typography.bodySmall)
                     if (!isFu400R && !is6T13) {
                         Text("Для этого станка в приложении нет подтверждённых ступеней оборотов и подачи. Значения выше — расчётные цели, проверь их по паспорту станка.", color = CalculatorAccent, style = MaterialTheme.typography.bodySmall)
                     }
@@ -578,7 +579,7 @@ fun CalculatorScreen(padding: PaddingValues) {
                     style = MaterialTheme.typography.bodySmall
                 )
                 Text(
-                    "Табличная подача fz реализована пока только для двух проверенных сочетаний: концевые HSS/твёрдосплавные фрезы по чугуну (6.24) и концевые HSS-фрезы по алюминиевым сплавам (6.26). Скорость Vc, а также режимы для стали, меди, нержавеющих, дисковых и торцевых фрез пока не полностью оцифрованы. Для них оценочный подбор можно включить вручную; он будет помечен как приблизительный. Для вертикального врезания обычная подача не подставляется — требуется таблица 6.27. Перед работой сверяй режим с каталогом изготовителя, жёсткостью станка и закреплением.",
+                    "Табличная подача fz реализована для HSS-концевых фрез по алюминиевым сплавам (6.26). К ней применяются поправки к таблицам 6.24–6.26 по вылету L/D, конструкции зубьев и пазу. Таблица 6.24 по чугуну пока отключена: в справочнике отдельные блоки HSS и твёрдого сплава, их нельзя смешивать. Таблица 6.25 по сталям HB 179–229 тоже ещё не подключена. Скорость Vc, режимы для меди, нержавеющих, дисковых и торцевых фрез пока не полностью оцифрованы. Для них оценочный подбор можно включить вручную. Для вертикального врезания обычная подача не подставляется — требуется таблица 6.27. Перед работой сверяй режим с каталогом изготовителя, жёсткостью станка и закреплением.",
                     color = CalculatorMuted,
                     style = MaterialTheme.typography.bodySmall
                 )
