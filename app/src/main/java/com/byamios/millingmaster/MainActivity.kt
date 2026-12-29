@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import com.byamios.millingmaster.ui.ToolCatalogScreen
 import com.byamios.millingmaster.ui.MachineCatalogScreen
 import com.byamios.millingmaster.ui.MaterialCatalogScreen
+import com.byamios.millingmaster.ui.DatabaseInitializer
 
 private val Ink = Color(0xFF101418)
 private val Panel = Color(0xFF1B2228)
@@ -83,6 +84,7 @@ private fun MillingMasterApp() {
             onSurface = Color(0xFFF2F4F5)
         )
     ) {
+        DatabaseInitializer()
         Scaffold(
             containerColor = Ink,
             topBar = {
