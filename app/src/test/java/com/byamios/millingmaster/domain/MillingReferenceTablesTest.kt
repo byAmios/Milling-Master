@@ -25,6 +25,23 @@ class MillingReferenceTablesTest {
             MillingReferenceTables.aluminiumHssEndMillFeedPerTooth(8.0, 45.0)!!,
             0.0001
         )
+        // Restored D=8 and D=12 cells in the 80 mm² row, from the printed table.
+        assertEquals(
+            0.03,
+            MillingReferenceTables.aluminiumHssEndMillFeedPerTooth(8.0, 80.0)!!,
+            0.0001
+        )
+        assertEquals(
+            0.06,
+            MillingReferenceTables.aluminiumHssEndMillFeedPerTooth(12.0, 80.0)!!,
+            0.0001
+        )
+        // Restored the D=12 cell at 140 mm².
+        assertEquals(
+            0.04,
+            MillingReferenceTables.aluminiumHssEndMillFeedPerTooth(12.0, 140.0)!!,
+            0.0001
+        )
         // D=40 and D=63 both use the printed 36...63 mm column.
         assertEquals(
             0.17,
@@ -58,11 +75,17 @@ class MillingReferenceTablesTest {
             0.0001
         )
         assertEquals(
-            0.072,
+            0.09,
             MillingReferenceTables.applyEndMillFeedCorrections(0.10, 2.5, true, true)!!,
             0.0001
         )
         assertNull(MillingReferenceTables.applyEndMillFeedCorrections(0.10, 5.01, true, false))
+        // For a plane/step/contour, the handbook shape factor is 0.8.
+        assertEquals(
+            0.072,
+            MillingReferenceTables.applyEndMillFeedCorrections(0.10, 2.5, true, false)!!,
+            0.0001
+        )
         // Apply the 0.02 HSS minimum when all handbook factors would
         // otherwise reduce fz below the minimum recommendation.
         assertEquals(
