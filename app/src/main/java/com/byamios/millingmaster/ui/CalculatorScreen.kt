@@ -149,11 +149,11 @@ fun CalculatorScreen(padding: PaddingValues) {
     }
     val referenceFzCandidate = referenceTable != null
 
-    // Table 6.23 has no cast-iron column: only structural steel and
-    // aluminium alloys with the listed cutter substrates.
+    // Table 6.23's steel column covers both constructional steels and cast irons.
     val workpieceFamily = when {
         isAluminiumWorkpiece -> EndMillWorkpieceFamily.ALUMINIUM_ALLOY
-        isStructuralSteelWorkpiece -> EndMillWorkpieceFamily.STRUCTURAL_STEEL
+        isStructuralSteelWorkpiece || isCastIronWorkpiece ->
+            EndMillWorkpieceFamily.STEEL_AND_CAST_IRON
         else -> null
     }
     val cutterSubstrate = when {
@@ -173,7 +173,7 @@ fun CalculatorScreen(padding: PaddingValues) {
     } else null
 
     // The correction factors printed beside tables 6.24–6.26 are applied
-    // to the table 6.26 base feed. They are not generic estimates.
+    // only after a supported table 6.24 or 6.26 feed lookup.
     val overhangCorrection = when {
         !isSolidEndMill -> 1.0
         overhangRatio == null -> 1.0
@@ -185,10 +185,11 @@ fun CalculatorScreen(padding: PaddingValues) {
 
     // Table 6.23: reduce the ap*ae limit by 25% for counter-milling OR
     // extended cutters (L/D > 3...4); reduce it by a further factor 2 for slots.
-    // Unknown direction is handled conservatively as counter-milling.
+    // Unknown direction is treated as counter-milling. If L/D is unknown,
+    // apply the 25% reduction conservatively rather than assuming a short tool.
     val limitCorrection25 = if (
         isSolidEndMill &&
-        (millingDirection != "Попутное" || (overhangRatio != null && overhangRatio > 3.0))
+        (millingDirection != "Попутное" || overhangRatio == null || overhangRatio > 3.0)
     ) 0.75 else 1.0
 
     val tableGeometryIssue = when {
@@ -284,6 +285,8 @@ fun CalculatorScreen(padding: PaddingValues) {
         !isSolidEndMill -> "Таблица 6.28 предназначена для цельных концевых фрез, а не для дисковых, торцевых или корпусных фрез."
         !isStandardHssTool -> "Таблица 6.28 предназначена для стандартных быстрорежущих фрез. Для HSS-E/кобальтовых и твердосплавных инструментов нужен отдельный источник."
         !isStructuralSteelWorkpiece -> "Таблица 6.28 относится к конструкционным сталям. Для чугуна, меди, алюминия и нержавеющих сталей используются другие таблицы."
+        !MillingReferenceTables.isTable628CoolantSupported(coolant) ->
+            "Таблица 6.28 для HSS по конструкционной стали задана при обработке с СОЖ. Выбери «СОЖ» либо используй подтверждённые паспортные Vc/fz в ручном режиме."
         cuttingPass != "Черновая" -> "Таблица 6.28 не используется для чистового режима без отдельной рекомендации."
         material?.hardnessHB == null -> "Для таблицы 6.28 укажи фактическую твёрдость стали HB в карточке материала."
         table628SteelGroupFactor == null -> "В карточке материала укажи группу стали: углеродистая, хромистая/хромоникелевая/хромованадиевая, прочая легированная, инструментальная или подшипниковая."
@@ -759,14 +762,14 @@ fun CalculatorScreen(padding: PaddingValues) {
                     }
                     if (referenceFz != null && !manualMode) {
                         Text(
-                            "Базовая fz взята из таблицы $referenceTable Косовского (2001) по ap×ae и диаметру. Затем применены поправки: вылет L/D, крупные/мелкие зубья, форма поверхности. Минимальный fz: 0,02 мм/зуб для HSS и 0,03 мм/зуб для твёрдого сплава.",
+                            "Базовая fz взята из таблицы $referenceTable Косовского (2001) по ap×ae и диаметру. Затем применены поправки: вылет L/D, крупные/мелкие зубья и паз. Минимальный fz: 0,02 мм/зуб для HSS и 0,03 мм/зуб для твёрдого сплава.",
                             color = CalculatorMuted,
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
                     if (!manualMode) {
                         preset?.note?.let { Text(it, color = CalculatorMuted, style = MaterialTheme.typography.bodySmall) }
-                        Text("Vc в текущей версии оценочная: таблицы 6.28–6.32 ещё не подключены. Табличная fz реализована только для HSS-концевых фрез по алюминиевым сплавам (6.26), с поправками по L/D, конструкции зубьев и пазу. Для чугуна, сталей, меди, других типов фрез и чистовой обработки справочные таблицы ещё не подключены. Универсальная поправка СОЖ не применяется.", color = CalculatorMuted, style = MaterialTheme.typography.bodySmall)
+                        Text("Vc в обычном режиме остаётся оценочной; таблица 6.28 подключена отдельно для стандартных HSS-концевых фрез по конструкционной стали. Табличная fz реализована для чугуна (6.24, HSS/твёрдый сплав) и алюминиевых сплавов (6.26, HSS). Для меди и алюминия нормативные карты 86/87 пока не подключены. СОЖ не даёт универсальной поправки: в карте 86 для HSS-концевых фрез по медным/алюминиевым сплавам коэффициент составляет 1,00 с охлаждением и 0,80 без него, но он не накладывается на оценочные значения до подключения самой карты. Для таблицы 6.28 охлаждение обязательно.", color = CalculatorMuted, style = MaterialTheme.typography.bodySmall)
                     } else {
                         Text("Ручные Vc/fz использованы без дополнительной коррекции по справочнику. Сверь значения с каталогом инструмента, твёрдостью материала, жёсткостью закрепления и допустимой мощностью станка.", color = CalculatorAccent, style = MaterialTheme.typography.bodySmall)
                     }
@@ -805,7 +808,7 @@ fun CalculatorScreen(padding: PaddingValues) {
                     style = MaterialTheme.typography.bodySmall
                 )
                 Text(
-                    "Табличная подача fz реализована для HSS-концевых фрез по алюминиевым сплавам (6.26). К ней применяются поправки к таблицам 6.24–6.26 по вылету L/D, конструкции зубьев и пазу. Таблица 6.24 по чугуну пока отключена: в справочнике отдельные блоки HSS и твёрдого сплава, их нельзя смешивать. Таблица 6.25 по сталям HB 179–229 тоже ещё не подключена. Скорость Vc, режимы для меди, нержавеющих, дисковых и торцевых фрез пока не полностью оцифрованы. Для них оценочный подбор можно включить вручную. Для вертикального врезания обычная подача не подставляется — требуется таблица 6.27. Перед работой сверяй режим с каталогом изготовителя, жёсткостью станка и закреплением.",
+                    "Табличная подача fz реализована для концевых фрез по чугуну (6.24, HSS и твёрдый сплав) и для HSS-концевых фрез по алюминию (6.26). Таблица 6.23 ограничивает ap×ae для конструкционных сталей и чугунов, а также для алюминиевых сплавов при HSS-фрезах. Таблица 6.25 по сталям HB 179–229 и карта 6.27 для вертикального врезания пока не подключены. Карты 86/87 для меди и алюминия, нержавеющие стали, дисковые и торцевые фрезы ещё не оцифрованы. Для них оценочный подбор можно включить вручную. Поправка по СОЖ из карты 86 (1,00 с охлаждением / 0,80 без охлаждения) будет применяться только после подключения исходной карты; она не подмешивается к оценочным Vc. Перед работой сверяй режим с каталогом изготовителя, жёсткостью станка и закреплением.",
                     color = CalculatorMuted,
                     style = MaterialTheme.typography.bodySmall
                 )
@@ -874,7 +877,7 @@ private fun cuttingPreset(material: WorkMaterialEntity, tool: ToolEntity?): Cutt
     val toolFamilyLabel = when {
         carbide && listOf("вк2", "вк4", "вк5м", "вк6", "вк8", "вк10", "вк3м", "вк6м", "вк8в")
             .any { toolMaterialText.contains(it) } ||
-            Regex("""\\bвк\\d+[а-яё]*\\b""").containsMatchIn(toolMaterialText) ->
+            Regex("""\bвк\d+[а-яё]*\b""").containsMatchIn(toolMaterialText) ->
             "твёрдый сплав группы ВК"
         carbide -> "твёрдый сплав группы ТК"
         listOf("к5", "ф2к", "м4к", "ф5к").any { toolMaterialText.contains(it) } ->
