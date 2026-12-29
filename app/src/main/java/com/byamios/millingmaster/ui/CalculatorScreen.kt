@@ -642,6 +642,8 @@ private fun endMillReferenceMaxArea(
 
 private fun cuttingPreset(material: WorkMaterialEntity, tool: ToolEntity?): CuttingPreset? {
     val toolType = tool?.toolType.orEmpty()
+    // These family-level estimates were built for end mills only. Do not
+    // reuse them for face, disk, cylindrical, angle or insert-body cutters.
     if (!toolType.contains("концев", ignoreCase = true) ||
         toolType.contains("корпус", ignoreCase = true) ||
         toolType.contains("пластин", ignoreCase = true)
@@ -651,42 +653,46 @@ private fun cuttingPreset(material: WorkMaterialEntity, tool: ToolEntity?): Cutt
     val toolMaterialText = "${tool?.toolMaterial.orEmpty()} ${tool?.insertGrade.orEmpty()}".lowercase()
     val carbide = isCarbideCutterMaterial(tool)
     val hss = isHssCutterMaterial(tool)
-    // Never assume an unknown insert/tool material is HSS: that can select
-    // a completely inappropriate cutting-speed and feed profile.
     if (!carbide && !hss) return null
+
     val toolFamilyLabel = when {
-        !carbide && !hss -> "не распознано"
-        carbide && (
-            listOf("вк4", "вк6", "вк8", "вк10", "вк3м", "вк6м", "вк8в")
-                .any { toolMaterialText.contains(it) } ||
-                Regex("""\bвк\d+[а-яё]*\b""").containsMatchIn(toolMaterialText)
-        ) -> "твёрдый сплав группы ВК"
-        carbide -> "твёрдый сплав группы ТК / сменная пластина"
-        listOf("к5", "ф2к", "м4к", "ф5к").any { toolMaterialText.contains(it) } -> "кобальтовая быстрорежущая сталь HSS-E"
+        carbide && listOf("вк2", "вк4", "вк5м", "вк6", "вк8", "вк10", "вк3м", "вк6м", "вк8в")
+            .any { toolMaterialText.contains(it) } ||
+            Regex("""\\bвк\\d+[а-яё]*\\b""").containsMatchIn(toolMaterialText) ->
+            "твёрдый сплав группы ВК"
+        carbide -> "твёрдый сплав группы ТК"
+        listOf("к5", "ф2к", "м4к", "ф5к").any { toolMaterialText.contains(it) } ->
+            "кобальтовая быстрорежущая сталь HSS-E"
         else -> "быстрорежущая сталь HSS"
     }
+
     val base = when {
         listOf("медь", "бронз", "латун").any { materialText.contains(it) } ->
-            if (materialText.contains("латун")) if (carbide) CuttingPreset(140.0, 0.05, "Цветной металл • твёрдый сплав", "Для латуни профиль рассчитан как осторожная отправная точка; уточни марку сплава.") else CuttingPreset(45.0, 0.03, "Цветной металл • HSS/HSS-E", "Медь и бронза сильно различаются по обрабатываемости; при налипании снижай подачу и проверяй геометрию.")
-            else if (carbide) CuttingPreset(100.0, 0.05, "Медь/бронза • твёрдый сплав", "Для конкретной марки меди/бронзы и покрытия требуется уточнение по каталогу производителя.")
-            else CuttingPreset(28.0, 0.03, "Медь/бронза • HSS/HSS-E", "Осторожный стартовый профиль для меди; следи за налипанием и отводом стружки.")
+            if (materialText.contains("латун")) {
+                if (carbide) CuttingPreset(140.0, 0.05, "Цветной металл • твёрдый сплав", "Приблизительная оценка для латуни; требуется марка сплава и каталог изготовителя.")
+                else CuttingPreset(45.0, 0.03, "Цветной металл • HSS/HSS-E", "Медь, бронза и латунь различаются по обрабатываемости; профиль только оценочный.")
+            } else if (carbide) {
+                CuttingPreset(100.0, 0.05, "Медь/бронза • твёрдый сплав", "Приблизительная оценка; требуется точная марка меди/бронзы и марка инструмента.")
+            } else {
+                CuttingPreset(28.0, 0.03, "Медь/бронза • HSS/HSS-E", "Приблизительная оценка для меди; не является нормативным режимом для всех медных сплавов.")
+            }
         materialText.contains("алю") ->
-            if (carbide) CuttingPreset(180.0, 0.06, "Алюминиевые сплавы • твёрдый сплав", "Для вязких алюминиевых сплавов важны полированные канавки и эффективный отвод стружки.")
-            else CuttingPreset(60.0, 0.04, "Алюминиевые сплавы • HSS/HSS-E", "Проверь склонность сплава к налипанию; не допускай забивания канавок.")
+            if (carbide) CuttingPreset(180.0, 0.06, "Алюминиевые сплавы • твёрдый сплав", "Оценка для алюминиевых сплавов; для HSS-концевых фрез по алюминию fz берётся из таблицы 6.26.")
+            else CuttingPreset(60.0, 0.04, "Алюминиевые сплавы • HSS/HSS-E", "Vc остаётся оценочной; fz при наличии ap и ae берётся из таблицы 6.26.")
         materialText.contains("нержав") ->
-            if (carbide) CuttingPreset(60.0, 0.025, "Нержавеющая сталь • твёрдый сплав", "Нужны жёсткая система и стабильная подача без задержек в резании.")
-            else CuttingPreset(12.0, 0.015, "Нержавеющая сталь • HSS/HSS-E", "Низкий стартовый режим; избегай трения и наклёпа.")
+            if (carbide) CuttingPreset(60.0, 0.025, "Нержавеющая сталь • твёрдый сплав", "Приблизительная оценка. Марка нержавеющей стали, твёрдость и геометрия инструмента требуют уточнения.")
+            else CuttingPreset(12.0, 0.015, "Нержавеющая сталь • HSS/HSS-E", "Приблизительная оценка. Избегай трения и наклёпа; проверь конкретную марку стали.")
         materialText.contains("чуг") ->
-            if (carbide) CuttingPreset(80.0, 0.04, "Чугун • твёрдый сплав", "Учитывай абразивность чугуна и пылеудаление.")
-            else CuttingPreset(18.0, 0.025, "Чугун • HSS/HSS-E", "Сухая обработка допустима не для любой оснастки; защити направляющие от пыли.")
+            if (carbide) CuttingPreset(80.0, 0.04, "Чугун • твёрдый сплав", "Vc оценочная; fz по чугуну берётся из таблицы 6.24 при заполненных ap, ae и L.")
+            else CuttingPreset(18.0, 0.025, "Чугун • HSS/HSS-E", "Vc оценочная; fz по чугуну берётся из таблицы 6.24 при заполненных ap, ae и L.")
         materialText.contains("сталь") ->
-            if (carbide) CuttingPreset(90.0, 0.04, "Конструкционная сталь • твёрдый сплав", "Режим зависит от твёрдости и состояния стали; для легированных марок нужен отдельный профиль.")
-            else CuttingPreset(22.0, 0.025, "Конструкционная сталь • HSS/HSS-E", "Для закалённых и легированных сталей этот профиль не применять без уточнения.")
+            if (carbide) CuttingPreset(90.0, 0.04, "Конструкционная сталь • твёрдый сплав", "Приблизительная оценка. Таблица 6.25 ограничена сталями HB 179–229 и пока не подключена.")
+            else CuttingPreset(22.0, 0.025, "Конструкционная сталь • HSS/HSS-E", "Приблизительная оценка. Таблица 6.25 ограничена сталями HB 179–229 и пока не подключена.")
         else -> return null
     }
     return base.copy(
         sourceLabel = "Оценочный профиль приложения • ${base.sourceLabel}",
-        note = "${base.note} Распознано семейство инструмента: $toolFamilyLabel. Поправка по конкретной марке режущего материала пока не применяется; численные значения Vc/fz нельзя считать паспортными для этой марки."
+        note = "${base.note} Распознано семейство инструмента: $toolFamilyLabel. Поправка по отдельной марке режущего материала пока не применяется; Vc не является паспортным значением."
     )
 }
 
