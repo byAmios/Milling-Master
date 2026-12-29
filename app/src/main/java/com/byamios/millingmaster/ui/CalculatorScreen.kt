@@ -105,7 +105,7 @@ fun CalculatorScreen(padding: PaddingValues) {
     val fuRpmSteps = listOf(28.0, 35.5, 45.0, 56.0, 71.0, 90.0, 112.0, 140.0, 180.0, 224.0, 280.0, 355.0, 450.0, 560.0, 710.0, 900.0, 1120.0, 1400.0)
     val fuFeedSteps = listOf(16.0, 20.0, 25.0, 31.5, 40.0, 50.0, 63.0, 80.0, 100.0, 125.0, 160.0, 200.0, 250.0, 315.0, 400.0, 500.0, 630.0, 800.0)
     val selectedRpmStep = rawResult?.let { raw ->
-        if (isFu400R) fuRpmSteps.filter { it <= raw.rpm }.maxOrNull()
+        if (isFu400R) fuRpmSteps.filter { it <= raw.rpmExact }.maxOrNull()
         else if (is6T13) raw.rpm.coerceAtMost(1600).toDouble()
         else raw.rpm.toDouble()
     }
