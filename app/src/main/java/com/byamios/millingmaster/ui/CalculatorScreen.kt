@@ -88,6 +88,7 @@ fun CalculatorScreen(padding: PaddingValues) {
     var millingDirection by remember { mutableStateOf("Не задано") }
     var toothConstruction by remember { mutableStateOf("Не указано") }
     var cuttingPass by remember { mutableStateOf("Черновая") }
+    var showAdvancedInputs by remember { mutableStateOf(false) }
     var allowEstimatedProfiles by remember { mutableStateOf(false) }
     var manualMode by remember { mutableStateOf(false) }
     var manualVcText by remember { mutableStateOf("") }
@@ -159,6 +160,10 @@ fun CalculatorScreen(padding: PaddingValues) {
         else -> null
     }
     val referenceFzCandidate = referenceTable != null
+    val advancedInputsRequired =
+        (referenceFzCandidate && !allowEstimatedProfiles && !manualMode) ||
+            table628Mode || table86Mode
+    val advancedInputsVisible = showAdvancedInputs || advancedInputsRequired
 
     // Table 6.23's steel column covers both constructional steels and cast irons.
     val workpieceFamily = when {
@@ -571,16 +576,6 @@ fun CalculatorScreen(padding: PaddingValues) {
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
                 )
                 if (isEndMill) {
-                    Text("Характер обработки", color = CalculatorMuted)
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        listOf("Черновая", "Чистовая").forEach { pass ->
-                            FilterChip(
-                                selected = cuttingPass == pass,
-                                onClick = { cuttingPass = pass },
-                                label = { Text(pass) }
-                            )
-                        }
-                    }
                     Text("Операция", color = CalculatorMuted)
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         listOf("Плоскость / уступ / контур", "Паз", "Вертикальное врезание").forEach { operation ->
@@ -591,55 +586,85 @@ fun CalculatorScreen(padding: PaddingValues) {
                             )
                         }
                     }
-                    Text("Направление фрезерования", color = CalculatorMuted)
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        listOf("Не задано", "Попутное", "Встречное").forEach { direction ->
-                            FilterChip(
-                                selected = millingDirection == direction,
-                                onClick = { millingDirection = direction },
-                                label = { Text(direction) }
-                            )
-                        }
+                    if (!advancedInputsRequired) {
+                        FilterChip(
+                            selected = showAdvancedInputs,
+                            onClick = { showAdvancedInputs = !showAdvancedInputs },
+                            label = {
+                                Text(
+                                    if (showAdvancedInputs) "Скрыть дополнительные параметры"
+                                    else "Дополнительные параметры: ap, ae, L и поправки"
+                                )
+                            }
+                        )
+                    } else {
+                        Text(
+                            "Для выбранной справочной таблицы дополнительные параметры обязательны.",
+                            color = CalculatorMuted,
+                            style = MaterialTheme.typography.bodySmall
+                        )
                     }
-                    Text("Конструкция зубьев", color = CalculatorMuted)
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        listOf("Не указано", "Крупные", "Мелкие").forEach { construction ->
-                            FilterChip(
-                                selected = toothConstruction == construction,
-                                onClick = { toothConstruction = construction },
-                                label = { Text(construction) }
-                            )
+                    if (advancedInputsVisible) {
+                        Text("Характер обработки", color = CalculatorMuted)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("Черновая", "Чистовая").forEach { pass ->
+                                FilterChip(
+                                    selected = cuttingPass == pass,
+                                    onClick = { cuttingPass = pass },
+                                    label = { Text(pass) }
+                                )
+                            }
                         }
+                        Text("Направление фрезерования", color = CalculatorMuted)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("Не задано", "Попутное", "Встречное").forEach { direction ->
+                                FilterChip(
+                                    selected = millingDirection == direction,
+                                    onClick = { millingDirection = direction },
+                                    label = { Text(direction) }
+                                )
+                            }
+                        }
+                        Text("Конструкция зубьев", color = CalculatorMuted)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("Не указано", "Крупные", "Мелкие").forEach { construction ->
+                                FilterChip(
+                                    selected = toothConstruction == construction,
+                                    onClick = { toothConstruction = construction },
+                                    label = { Text(construction) }
+                                )
+                            }
+                        }
+                        OutlinedTextField(
+                            value = axialDepthText,
+                            onValueChange = { axialDepthText = it.filter { ch -> ch.isDigit() || ch == ',' || ch == '.' } },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("Глубина резания ap, мм") },
+                            supportingText = { Text("Нужна для проверки предела ap×ae и табличной подачи.") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                        )
+                        OutlinedTextField(
+                            value = radialWidthText,
+                            onValueChange = { radialWidthText = it.filter { ch -> ch.isDigit() || ch == ',' || ch == '.' } },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("Ширина резания ae, мм") },
+                            supportingText = { Text("Для паза укажи фактическую ширину зацепления.") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                        )
+                        OutlinedTextField(
+                            value = overhangText,
+                            onValueChange = { overhangText = it.filter { ch -> ch.isDigit() || ch == ',' || ch == '.' } },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("Вылет фрезы L от держателя, мм") },
+                            supportingText = { Text("Нужен для справочной поправки по L/D.") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                        )
                     }
-                    OutlinedTextField(
-                        value = axialDepthText,
-                        onValueChange = { axialDepthText = it.filter { ch -> ch.isDigit() || ch == ',' || ch == '.' } },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Глубина резания ap, мм") },
-                        supportingText = { Text("Нужна для проверки предельного произведения ap×ae и выбора табличной подачи.") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
-                    )
-                    OutlinedTextField(
-                        value = radialWidthText,
-                        onValueChange = { radialWidthText = it.filter { ch -> ch.isDigit() || ch == ',' || ch == '.' } },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Ширина резания ae, мм") },
-                        supportingText = { Text("Для паза укажи фактическую ширину зацепления.") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
-                    )
-                    OutlinedTextField(
-                        value = overhangText,
-                        onValueChange = { overhangText = it.filter { ch -> ch.isDigit() || ch == ',' || ch == '.' } },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Вылет фрезы L от держателя, мм") },
-                        supportingText = { Text("По отношению L/D справочник задаёт поправку подачи на зуб.") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
-                    )
                 }
-                Text("Источник режимов", color = CalculatorMuted)
+                Text("Тип расчёта", color = CalculatorMuted)
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (isSolidEndMill && isStructuralSteelWorkpiece && isStandardHssTool) {
                         FilterChip(
@@ -676,7 +701,7 @@ fun CalculatorScreen(padding: PaddingValues) {
                                 }
                             },
                             label = {
-                                Text(if (allowEstimatedProfiles) "Оценочный Vc разрешён; fz — таблица/оценка" else "Не использовать оценки автоматически")
+                                Text(if (allowEstimatedProfiles) "Предварительный режим включён" else "Включить предварительный режим (оценка)")
                             }
                         )
                     }
@@ -746,7 +771,7 @@ fun CalculatorScreen(padding: PaddingValues) {
                     )
                 } else if (allowEstimatedProfiles) {
                     Text(
-                        "Vc берётся из предварительной оценки приложения. Для HSS-концевой фрезы по алюминиевому сплаву fz остаётся табличной из 6.26; в остальных случаях fz тоже оценочная. Это не заменяет каталог изготовителя.",
+                        "Значения Vc и fz берутся из упрощённого профиля материала и типа фрезы. Это стартовая оценка, а не норматив и не паспортный режим: точная марка сплава, геометрия заточки, вылет и допустимая мощность/момент станка полностью не проверяются. Перед постоянной работой сверяй данные с изготовителем и проверяй пробным проходом.",
                         color = CalculatorAccent,
                         style = MaterialTheme.typography.bodySmall
                     )
