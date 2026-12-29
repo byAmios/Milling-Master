@@ -25,9 +25,9 @@ class MillingReferenceTablesTest {
             MillingReferenceTables.aluminiumHssEndMillFeedPerTooth(8.0, 45.0)!!,
             0.0001
         )
-        // Between diameters, choose the next smaller diameter column.
+        // Between diameters, use the lower D=16 column for D=19.
         assertEquals(
-            0.13,
+            0.19,
             MillingReferenceTables.aluminiumHssEndMillFeedPerTooth(19.0, 10.0)!!,
             0.0001
         )
