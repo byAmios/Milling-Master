@@ -330,11 +330,17 @@ fun CalculatorScreen(padding: PaddingValues) {
     }
 }
 
-private fun cuttingPreset(material: WorkMaterialEntity, tool: ToolEntity?): CuttingPreset {
+private fun cuttingPreset(material: WorkMaterialEntity, tool: ToolEntity?): CuttingPreset? {
     val materialText = "${material.name} ${material.grade} ${material.groupName}".lowercase()
-    val toolText = "${tool?.toolMaterial.orEmpty()} ${tool?.toolType.orEmpty()} ${tool?.insertGrade.orEmpty()}".lowercase()
-    val carbide = listOf("тверд", "карбид", "вк", "пластин", "т15к6", "т5к10").any { toolText.contains(it) }
-    val hss = !carbide
+    val toolMaterialText = "${tool?.toolMaterial.orEmpty()} ${tool?.insertGrade.orEmpty()}".lowercase()
+    val carbide = listOf("твердосплав", "карбид", "пластин", "снп", "смп", "т15к6", "т5к10")
+        .any { toolMaterialText.contains(it) } ||
+        Regex("""\\bвк\\d*\\b""").containsMatchIn(toolMaterialText)
+    val hss = listOf("р6м5", "р18", "быстрореж", "hss", "m2")
+        .any { toolMaterialText.contains(it) }
+    // Never assume an unknown insert/tool material is HSS: that can select
+    // a completely inappropriate cutting-speed and feed profile.
+    if (!carbide && !hss) return null
     val base = when {
         listOf("медь", "бронз", "латун").any { materialText.contains(it) } ->
             if (materialText.contains("латун")) if (carbide) CuttingPreset(140.0, 0.05, "Цветной металл • твёрдый сплав", "Для латуни профиль рассчитан как осторожная отправная точка; уточни марку сплава.") else CuttingPreset(45.0, 0.03, "Цветной металл • Р6М5/быстрорежущая сталь", "Медь и бронза сильно различаются по обрабатываемости; при налипании снижай подачу и проверяй геометрию.")
@@ -356,7 +362,7 @@ private fun cuttingPreset(material: WorkMaterialEntity, tool: ToolEntity?): Cutt
             if (carbide) CuttingPreset(70.0, 0.03, "Неуточнённая группа • твёрдый сплав", "Материал не распознан: выбрана сниженная отправная точка, уточни группу материала.")
             else CuttingPreset(18.0, 0.02, "Неуточнённая группа • Р6М5", "Материал не распознан: выбрана сниженная отправная точка, уточни группу материала.")
     }
-    return if (hss && toolText.contains("диск")) base.copy(fzAt16 = base.fzAt16 * 0.85) else base
+    return base
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
