@@ -36,7 +36,7 @@ class MillingReferenceTablesTest {
             1000.0,
             MillingReferenceTables.maximumEndMillAreaProduct(
                 63.0,
-                EndMillWorkpieceFamily.ALUМINIUM_ALLOY,
+                EndMillWorkpieceFamily.ALUMINIUM_ALLOY,
                 EndMillSubstrate.HSS
             )!!,
             0.0
@@ -44,14 +44,14 @@ class MillingReferenceTablesTest {
         assertNull(
             MillingReferenceTables.maximumEndMillAreaProduct(
                 16.0,
-                EndMillWorkpieceFamily.ALUМINIUM_ALLOY,
+                EndMillWorkpieceFamily.ALUMINIUM_ALLOY,
                 EndMillSubstrate.CARBIDE
             )
         )
         assertNull(
             MillingReferenceTables.maximumEndMillAreaProduct(
                 64.0,
-                EndMillWorkpieceFamily.ALUМINIUM_ALLOY,
+                EndMillWorkpieceFamily.ALUMINIUM_ALLOY,
                 EndMillSubstrate.HSS
             )
         )
