@@ -168,7 +168,7 @@ private fun HomeScreen(padding: PaddingValues, navigate: (Int) -> Unit) {
                 Column(Modifier.padding(20.dp)) {
                     Text("ВАШИ СТАНКИ", color = Accent, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(12.dp))
-                    MachineRow("FSS 400R", "Профиль станка")
+                    MachineRow("FU 400 R", "Профиль станка")
                     MachineRow("6Т13-29", "Профиль станка")
                 }
             }
