@@ -16,9 +16,35 @@ fun DatabaseInitializer() {
     val database = remember(context) { MillingDatabaseProvider.get(context) }
 
     LaunchedEffect(database) {
-        if (database.machineDao().observeAll().first().isEmpty()) {
-            database.machineDao().insert(MachineEntity(name = "FSS 400R", model = "FSS 400R"))
-            database.machineDao().insert(MachineEntity(name = "6Т13-29", model = "6Т13-29"))
+        val existingMachines = database.machineDao().observeAll().first()
+        val fuMachine = existingMachines.firstOrNull {
+            it.name.contains("FSS", ignoreCase = true) || it.name.contains("FU 400", ignoreCase = true)
+        }
+        if (fuMachine == null) {
+            database.machineDao().insert(
+                MachineEntity(
+                    name = "FU 400 R",
+                    model = "FU 400 R",
+                    notes = "Горизонтально-фрезерный. Максимум: 1400 об/мин; подача X/Y: до 800 мм/мин. Промежуточные ступени пока не заданы."
+                )
+            )
+        } else {
+            database.machineDao().update(
+                fuMachine.copy(
+                    name = "FU 400 R",
+                    model = "FU 400 R",
+                    notes = "Горизонтально-фрезерный. Максимум: 1400 об/мин; подача X/Y: до 800 мм/мин. Промежуточные ступени пока не заданы."
+                )
+            )
+        }
+        if (existingMachines.none { it.name.contains("6Т13-29", ignoreCase = true) }) {
+            database.machineDao().insert(
+                MachineEntity(
+                    name = "6Т13-29",
+                    model = "6Т13-29",
+                    notes = "Вертикально-фрезерный. Максимум: 1600 об/мин; подача X/Y: до 1600 мм/мин, Z: до 530 мм/мин. Точные ступени требуют проверки."
+                )
+            )
         }
         if (database.workMaterialDao().observeAll().first().isEmpty()) {
             listOf("Сталь", "Чугун", "Медь", "Бронза", "Алюминий").forEach { name ->
