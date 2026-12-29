@@ -85,6 +85,9 @@ fun CalculatorScreen(padding: PaddingValues) {
     var toothConstruction by remember { mutableStateOf("Не указано") }
     var cuttingPass by remember { mutableStateOf("Черновая") }
     var allowEstimatedProfiles by remember { mutableStateOf(false) }
+    var manualMode by remember { mutableStateOf(false) }
+    var manualVcText by remember { mutableStateOf("") }
+    var manualFzText by remember { mutableStateOf("") }
 
     // Resolve selected records against the live database lists: a deleted item
     // must not remain silently usable through stale Compose state.
@@ -209,11 +212,31 @@ fun CalculatorScreen(padding: PaddingValues) {
     // Vc has not yet been transcribed from handbook tables 6.28–6.32.
     // A reference fz alone is not enough to call the whole mode tabulated:
     // the user must explicitly enable the estimate before Vc can be used.
-    val recommendedVc = if (allowEstimatedProfiles) preset?.vc else null
-    // Family-level estimates are shown only after explicit user opt-in.
-    // For table 6.26, the feed remains table-based even when Vc is estimated.
+    val manualVc = manualVcText.replace(',', '.').toDoubleOrNull()
+        ?.takeIf { it.isFinite() && it > 0.0 }
+    val manualFz = manualFzText.replace(',', '.').toDoubleOrNull()
+        ?.takeIf { it.isFinite() && it > 0.0 }
+    val manualInputIssue = if (manualMode) when {
+        manualVc == null -> "В ручном режиме введи положительную скорость резания Vc в м/мин."
+        manualFz == null -> "В ручном режиме введи положительную подачу на зуб fz в мм/зуб."
+        else -> null
+    } else null
+
+    // Manual manufacturer/technology data take precedence and are available
+    // for every cutter type. Otherwise the app requires explicit opt-in for
+    // estimated Vc; the 6.26 table fz remains tabular when applicable.
+    val recommendedVc = when {
+        manualMode -> manualVc
+        allowEstimatedProfiles -> preset?.vc
+        else -> null
+    }
     val estimatedFz = if (allowEstimatedProfiles) preset?.baseFz else null
-    val recommendedFz = referenceFz ?: estimatedFz
+    val recommendedFz = when {
+        manualMode -> manualFz
+        referenceFz != null -> referenceFz
+        allowEstimatedProfiles -> estimatedFz
+        else -> null
+    }
 
     val hardGeometryIssue = when {
         isSolidEndMill && overhangCorrection == null ->
@@ -234,9 +257,10 @@ fun CalculatorScreen(padding: PaddingValues) {
         (overhangText.isNotBlank() && (overhang == null || !overhang.isFinite() || overhang <= 0.0)) ->
             "Вылет L должен быть положительным числом."
         hardGeometryIssue != null -> hardGeometryIssue
-        referenceFzIssue != null && !allowEstimatedProfiles -> referenceFzIssue
-        tableGeometryIssue != null && referenceFzCandidate && !allowEstimatedProfiles -> tableGeometryIssue
-        isSolidEndMill && !allowEstimatedProfiles && referenceTable == null ->
+        manualInputIssue != null -> manualInputIssue
+        referenceFzIssue != null && !allowEstimatedProfiles && !manualMode -> referenceFzIssue
+        tableGeometryIssue != null && referenceFzCandidate && !allowEstimatedProfiles && !manualMode -> tableGeometryIssue
+        isSolidEndMill && !allowEstimatedProfiles && !manualMode && referenceTable == null ->
             "Для выбранного сочетания пока нет подключённой табличной подачи. Включи оценочный профиль только для приблизительного расчёта."
         else -> null
     }
@@ -268,8 +292,8 @@ fun CalculatorScreen(padding: PaddingValues) {
         selectedRpmStep * effectiveTeeth * recommendedFz
     } else null
     val selectedFeedStep = if ((is6T13 && feedAxis == "Z") ||
-        (isEndMill && operationType == "Вертикальное врезание") ||
-        geometryInputIssue != null || (referenceFzIssue != null && !allowEstimatedProfiles)
+        (isEndMill && operationType == "Вертикальное врезание" && !manualMode) ||
+        geometryInputIssue != null || (referenceFzIssue != null && !allowEstimatedProfiles && !manualMode)
     ) {
         null
     } else {
@@ -296,25 +320,29 @@ fun CalculatorScreen(padding: PaddingValues) {
     val calculationIssue = when {
         machine == null -> "Добавь станок в каталоге «Станки»."
         geometryInputIssue != null -> geometryInputIssue
-        referenceFzIssue != null && !allowEstimatedProfiles -> referenceFzIssue
-        isEndMill && operationType == "Вертикальное врезание" -> "Для вертикального врезания нужна отдельная табличная подача SBP из таблицы 6.27. Пока этот режим не выдаётся как обычная рабочая подача."
+        referenceFzIssue != null && !allowEstimatedProfiles && !manualMode -> referenceFzIssue
+        isEndMill && operationType == "Вертикальное врезание" && !manualMode -> "Для вертикального врезания нужна отдельная табличная подача SBP из таблицы 6.27. Пока этот режим не выдаётся как обычная рабочая подача."
         is6T13 && feedAxis == "Z" -> "Для оси Z 6Т13-29 известен максимум 530 мм/мин, но точные ступени не подтверждены. Автоматический подбор для Z отключён."
         material == null -> "Добавь материал заготовки в каталоге «Материалы»."
         tool == null -> "Добавь фрезу в каталоге «Инструмент»."
         diameterValue == null -> "Проверь диаметр: нужно положительное число, например 16."
         effectiveTeeth == null -> "Для выбранной фрезы не задано эффективное число зубьев Zc. Введи его вручную в поле ниже."
         effectiveTeeth <= 0 -> "Эффективное число зубьев Zc должно быть целым числом больше нуля."
-        !isSolidEndMill -> "Для дисковых, торцевых, цилиндрических, угловых и корпусных фрез нужны отдельные таблицы. Универсальный профиль концевой фрезы к ним не применяется."
-        referenceTable == null && !allowEstimatedProfiles ->
+        !isSolidEndMill && !manualMode -> "Для дисковых, торцевых, цилиндрических, угловых и корпусных фрез нужны отдельные таблицы. Универсальный профиль концевой фрезы к ним не применяется."
+        referenceTable == null && !allowEstimatedProfiles && !manualMode ->
             "Для этой комбинации пока нет полностью оцифрованной таблицы. Сталь HB 179–229 имеет отдельную таблицу 6.25, но она ещё не подключена. Включи оценочный профиль только если согласен на приблизительные Vc и fz."
-        preset == null -> "Не удалось определить профиль. Проверь материал заготовки и точную марку режущей части."
+        preset == null && !manualMode -> "Не удалось определить профиль. Проверь материал заготовки и точную марку режущей части."
         recommendedVc == null || !recommendedVc.isFinite() || recommendedVc <= 0.0 ->
-            if (referenceFz != null)
-                "Подача fz рассчитана по таблице 6.26, но скорость Vc ещё не взята из таблиц 6.28–6.32. Включи оценочный профиль, чтобы использовать предварительную скорость."
+            if (manualMode)
+                "Проверь ручную скорость Vc."
+            else if (referenceFz != null)
+                "Подача fz рассчитана по таблице 6.26, но скорость Vc ещё не взята из таблиц 6.28–6.32. Включи оценочный профиль или введи Vc вручную."
             else "Не удалось определить скорость резания для выбранного материала."
         recommendedFz == null || !recommendedFz.isFinite() || recommendedFz <= 0.0 ->
-            if (referenceTable == null && !allowEstimatedProfiles)
-                "Для этой комбинации пока нет оцифрованной таблицы. Включи оценочный профиль только если осознанно согласен на приблизительные Vc и fz."
+            if (manualMode)
+                "Проверь ручную подачу на зуб fz."
+            else if (referenceTable == null && !allowEstimatedProfiles)
+                "Для этой комбинации пока нет оцифрованной таблицы. Введи паспортные Vc/fz вручную или включи оценочный профиль."
             else "Не удалось определить подачу на зуб для выбранной комбинации."
         rawResult == null -> "Расчёт не прошёл проверку входных значений. Проверь диаметр, число зубьев и режим."
         (isFu400R || is6T13) && selectedRpmStep == null -> "Расчётные обороты ниже минимальной ступени ${if (is6T13) "6Т13-29 — 31,5" else "FU 400 R — 28"} об/мин. Подбор не будет завышать обороты автоматически."
@@ -362,7 +390,12 @@ fun CalculatorScreen(padding: PaddingValues) {
                     label = "Материал заготовки",
                     selected = material?.let { listOf(it.name, it.grade).filter(String::isNotBlank).joinToString(" — ") } ?: "Список материалов пуст",
                     options = materials.map { it to listOf(it.name, it.grade).filter(String::isNotBlank).joinToString(" — ") },
-                    onSelect = { selectedMaterial = it }
+                    onSelect = {
+                        selectedMaterial = it
+                        manualMode = false
+                        manualVcText = ""
+                        manualFzText = ""
+                    }
                 )
                 Selector(
                     label = "Фреза",
@@ -382,6 +415,9 @@ fun CalculatorScreen(padding: PaddingValues) {
                         toothConstruction = "Не указано"
                         cuttingPass = "Черновая"
                         allowEstimatedProfiles = false
+                        manualMode = false
+                        manualVcText = ""
+                        manualFzText = ""
                     }
                 )
                 OutlinedTextField(
@@ -465,22 +501,59 @@ fun CalculatorScreen(padding: PaddingValues) {
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
                     )
                 }
-                if (isEndMill) {
-                    Text("Оценочный режим", color = CalculatorMuted)
+                Text("Источник режимов", color = CalculatorMuted)
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     FilterChip(
-                        selected = allowEstimatedProfiles,
-                        onClick = { allowEstimatedProfiles = !allowEstimatedProfiles },
-                        label = {
-                            Text(if (allowEstimatedProfiles) "Оценочный Vc разрешён; fz — по таблице 6.26, если применима" else "Расчёт только по подключённым справочным данным")
-                        }
+                        selected = manualMode,
+                        onClick = {
+                            manualMode = !manualMode
+                            if (manualMode) allowEstimatedProfiles = false
+                        },
+                        label = { Text(if (manualMode) "Ручной ввод Vc и fz" else "Ввести паспортные Vc/fz") }
                     )
-                    if (allowEstimatedProfiles) {
-                        Text(
-                            "Скорость Vc берётся из предварительной оценки приложения, поскольку таблицы 6.28–6.32 пока не перенесены. Для HSS-концевой фрезы по алюминиевому сплаву fz остаётся табличной из 6.26; в остальных случаях fz тоже оценочная. Это не заменяет каталог изготовителя.",
-                            color = CalculatorAccent,
-                            style = MaterialTheme.typography.bodySmall
+                    if (!manualMode) {
+                        FilterChip(
+                            selected = allowEstimatedProfiles,
+                            onClick = {
+                                allowEstimatedProfiles = !allowEstimatedProfiles
+                                if (allowEstimatedProfiles) manualMode = false
+                            },
+                            label = {
+                                Text(if (allowEstimatedProfiles) "Оценочный Vc разрешён; fz — таблица/оценка" else "Не использовать оценки автоматически")
+                            }
                         )
                     }
+                }
+                if (manualMode) {
+                    OutlinedTextField(
+                        value = manualVcText,
+                        onValueChange = { manualVcText = it.filter { ch -> ch.isDigit() || ch == ',' || ch == '.' } },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Ручная скорость резания Vc, м/мин") },
+                        supportingText = { Text("Вводи значение из паспорта/каталога конкретной фрезы и материала.") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                    )
+                    OutlinedTextField(
+                        value = manualFzText,
+                        onValueChange = { manualFzText = it.filter { ch -> ch.isDigit() || ch == ',' || ch == '.' } },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Ручная подача на зуб fz, мм/зуб") },
+                        supportingText = { Text("Именно подача на зуб, не минутная подача и не подача на оборот.") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                    )
+                    Text(
+                        "Ручные значения имеют приоритет над справочными оценками и доступны для дисковых, торцевых и других фрез. Приложение пересчитает обороты и подачу, но не проверяет стойкость, силу резания и мощность станка.",
+                        color = CalculatorAccent,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                } else if (allowEstimatedProfiles) {
+                    Text(
+                        "Vc берётся из предварительной оценки приложения. Для HSS-концевой фрезы по алюминиевому сплаву fz остаётся табличной из 6.26; в остальных случаях fz тоже оценочная. Это не заменяет каталог изготовителя.",
+                        color = CalculatorAccent,
+                        style = MaterialTheme.typography.bodySmall
+                    )
                 }
                 OutlinedTextField(
                     value = teethInput ?: catalogTeeth?.toString().orEmpty(),
@@ -503,7 +576,7 @@ fun CalculatorScreen(padding: PaddingValues) {
             }
         }
 
-        if (result != null && preset != null && recommendedVc != null && recommendedFz != null) {
+        if (result != null && recommendedVc != null && recommendedFz != null) {
             Card(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                 colors = CardDefaults.cardColors(containerColor = Color(0xFF202C2A)),
@@ -512,6 +585,7 @@ fun CalculatorScreen(padding: PaddingValues) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
                         when {
+                            manualMode -> "РУЧНЫЕ Vc/fz • РАСЧЁТ КИНЕМАТИКИ"
                             referenceFz != null -> "ТАБЛИЧНАЯ ПОДАЧА fz • СКОРОСТЬ Vc ОЦЕНОЧНАЯ"
                             else -> "ОЦЕНОЧНЫЙ СТАРТОВЫЙ РЕЖИМ"
                         },
@@ -523,7 +597,11 @@ fun CalculatorScreen(padding: PaddingValues) {
                     ResultLine("Минутная подача", "${result.feedMmMin.formatNumber()} мм/мин", true)
                     ResultLine("Скорость резания Vc", "${recommendedVc.formatNumber()} м/мин")
                     ResultLine(
-                        if (referenceFz != null) "Подача на зуб fz (таблица $referenceTable)" else "Подача на зуб fz (оценка)",
+                        when {
+                            manualMode -> "Подача на зуб fz (ручной ввод)"
+                            referenceFz != null -> "Подача на зуб fz (таблица $referenceTable)"
+                            else -> "Подача на зуб fz (оценка)"
+                        },
                         "${recommendedFz.formatNumber()} мм/зуб"
                     )
                     ResultLine("Охлаждение", coolant)
@@ -537,16 +615,24 @@ fun CalculatorScreen(padding: PaddingValues) {
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
-                    Text(preset.sourceLabel, color = CalculatorMuted, style = MaterialTheme.typography.bodySmall)
-                    if (referenceFz != null) {
+                    if (manualMode) {
+                        Text("Источник значений: ручной ввод пользователя/каталога изготовителя.", color = CalculatorMuted, style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        preset?.sourceLabel?.let { Text(it, color = CalculatorMuted, style = MaterialTheme.typography.bodySmall) }
+                    }
+                    if (referenceFz != null && !manualMode) {
                         Text(
                             "Базовая fz взята из таблицы 6.26 Косовского (2001) по ap×ae и диаметру. Затем применены поправки из блока к таблице 6.24: вылет L/D, крупные/мелкие зубья и паз. Соблюдён минимальный fz для HSS 0,02 мм/зуб.",
                             color = CalculatorMuted,
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
-                    Text(preset.note, color = CalculatorMuted, style = MaterialTheme.typography.bodySmall)
-                    Text("Vc в текущей версии всегда оценочная: таблицы 6.28–6.32 ещё не подключены, поэтому расчёт доступен только после явного включения оценки. Табличная fz реализована только для HSS-концевых фрез по алюминиевым сплавам (6.26), с поправками по L/D, конструкции зубьев и пазу. Для чугуна, сталей, меди, других типов фрез и чистовой обработки справочные таблицы ещё не подключены. Универсальная поправка СОЖ не применяется.", color = CalculatorMuted, style = MaterialTheme.typography.bodySmall)
+                    if (!manualMode) {
+                        preset?.note?.let { Text(it, color = CalculatorMuted, style = MaterialTheme.typography.bodySmall) }
+                        Text("Vc в текущей версии оценочная: таблицы 6.28–6.32 ещё не подключены. Табличная fz реализована только для HSS-концевых фрез по алюминиевым сплавам (6.26), с поправками по L/D, конструкции зубьев и пазу. Для чугуна, сталей, меди, других типов фрез и чистовой обработки справочные таблицы ещё не подключены. Универсальная поправка СОЖ не применяется.", color = CalculatorMuted, style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        Text("Ручные Vc/fz использованы без дополнительной коррекции по справочнику. Сверь значения с каталогом инструмента, твёрдостью материала, жёсткостью закрепления и допустимой мощностью станка.", color = CalculatorAccent, style = MaterialTheme.typography.bodySmall)
+                    }
                     if (!isFu400R && !is6T13) {
                         Text("Для этого станка в приложении нет подтверждённых ступеней оборотов и подачи. Значения выше — расчётные цели, проверь их по паспорту станка.", color = CalculatorAccent, style = MaterialTheme.typography.bodySmall)
                     }
