@@ -10,7 +10,7 @@ Offline Android application for a machinist's reference workflow.
 - Local data persistence uses Room
 
 ## Initial scope
-- Machine profiles: FSS 400R and 6Т13-29 (editable user records; no unverified technical limits)
+- Machine profiles: FU 400 R and 6Т13-29 (editable user records; no unverified technical limits)
 - Materials: steel, cast iron, copper, bronze, aluminium
 - User-managed tool catalogue: HSS end mills and disk cutters, plus carbide-insert face-milling heads
 - User-managed catalog data and offline reference materials
