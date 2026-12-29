@@ -9,7 +9,7 @@ package com.byamios.millingmaster.domain
  * Rows are the product ap*ae (mm²); diameter column 36 represents D=36..63 mm.
  */
 enum class EndMillWorkpieceFamily {
-    STRUCTURAL_STEEL,
+    STEEL_AND_CAST_IRON,
     ALUMINIUM_ALLOY
 }
 
@@ -59,8 +59,8 @@ object MillingReferenceTables {
         ReferenceFeedRow(30.0, listOf(0.06, 0.09, 0.14, 0.21, 0.23, 0.27, 0.29)),
         ReferenceFeedRow(40.0, listOf(0.05, 0.08, 0.13, 0.17, 0.21, 0.23, 0.26)),
         ReferenceFeedRow(50.0, listOf(0.07, 0.07, 0.12, 0.14, 0.18, 0.21, 0.23)),
-        ReferenceFeedRow(65.0, listOf(null, null, 0.10, 0.13, 0.16, 0.18, 0.21)),
-        ReferenceFeedRow(80.0, listOf(0.03, 0.06, 0.09, 0.12, 0.14, 0.18, 0.19)),
+        ReferenceFeedRow(65.0, listOf(0.03, 0.06, 0.10, 0.13, 0.16, 0.18, 0.21)),
+        ReferenceFeedRow(80.0, listOf(null, null, 0.09, 0.12, 0.14, 0.18, 0.19)),
         ReferenceFeedRow(100.0, listOf(null, 0.05, 0.08, 0.10, 0.13, 0.14, 0.17)),
         ReferenceFeedRow(140.0, listOf(null, 0.04, 0.05, 0.09, 0.12, 0.13, 0.16)),
         ReferenceFeedRow(200.0, listOf(null, null, 0.04, 0.08, 0.10, 0.12, 0.13)),
@@ -72,7 +72,8 @@ object MillingReferenceTables {
 
     /**
      * Kosovskiy, 2001, table 6.23: maximum permissible ap*ae, mm².
-     * The table lists structural steels, not cast iron, and has no
+     * The first material column covers structural steels and cast irons.
+     * Aluminium values are listed only for HSS cutters; there is no
      * aluminium/carbide column. D=36 is the printed 36...63 mm band.
      */
     fun maximumEndMillAreaProduct(
@@ -86,7 +87,7 @@ object MillingReferenceTables {
         if (index < 0) return null
 
         val values = when (workpieceFamily) {
-            EndMillWorkpieceFamily.STRUCTURAL_STEEL -> when (substrate) {
+            EndMillWorkpieceFamily.STEEL_AND_CAST_IRON -> when (substrate) {
                 EndMillSubstrate.HSS -> listOf(65.0, 100.0, 140.0, 200.0, 300.0, 400.0, 600.0)
                 EndMillSubstrate.CARBIDE -> listOf(null, 65.0, 100.0, 140.0, 200.0, 300.0, 400.0)
             }
@@ -97,6 +98,13 @@ object MillingReferenceTables {
         }
         return values[index]
     }
+
+    /**
+     * Table 6.28 is specified for HSS milling of constructional steel with
+     * cutting fluid. Dry cutting and air-only cooling are outside that table's
+     * stated reference condition.
+     */
+    fun isTable628CoolantSupported(coolant: String): Boolean = coolant == "СОЖ"
 
     /**
      * Conservative bounded lookup shared by the handbook feed tables.
