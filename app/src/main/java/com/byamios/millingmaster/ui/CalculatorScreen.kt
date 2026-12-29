@@ -44,6 +44,8 @@ import com.byamios.millingmaster.data.WorkMaterialEntity
 import com.byamios.millingmaster.domain.MillingCalculator
 import com.byamios.millingmaster.domain.MillingInput
 import com.byamios.millingmaster.domain.MillingReferenceTables
+import com.byamios.millingmaster.domain.EndMillWorkpieceFamily
+import com.byamios.millingmaster.domain.EndMillSubstrate
 import com.byamios.millingmaster.domain.MachineStepSelector
 import java.util.Locale
 import kotlin.math.PI
@@ -139,10 +141,27 @@ fun CalculatorScreen(padding: PaddingValues) {
     }
     val referenceFzCandidate = referenceTable != null
 
-    val referenceMaxArea = if (isSolidEndMill &&
-        (isHssTool || isCarbideTool) && diameterValue != null
+    val workpieceFamily = when {
+        isCastIronWorkpiece -> EndMillWorkpieceFamily.STRUCTURAL_STEEL_OR_CAST_IRON
+        isAluminiumWorkpiece -> EndMillWorkpieceFamily.ALUМINIUM_ALLOY
+        workMaterialText.contains("сталь") && !workMaterialText.contains("нержав") ->
+            EndMillWorkpieceFamily.STRUCTURAL_STEEL_OR_CAST_IRON
+        else -> null
+    }
+    val cutterSubstrate = when {
+        isHssTool -> EndMillSubstrate.HSS
+        isCarbideTool -> EndMillSubstrate.CARBIDE
+        else -> null
+    }
+    val referenceMaxArea = if (
+        isSolidEndMill && diameterValue != null &&
+        workpieceFamily != null && cutterSubstrate != null
     ) {
-        endMillReferenceMaxArea(diameterValue, workMaterialText, isHssTool, isCarbideTool)
+        MillingReferenceTables.maximumEndMillAreaProduct(
+            diameterMm = diameterValue,
+            workpieceFamily = workpieceFamily,
+            substrate = cutterSubstrate
+        )
     } else null
 
     // The correction factors printed beside tables 6.24–6.26 are applied
@@ -246,7 +265,7 @@ fun CalculatorScreen(padding: PaddingValues) {
         else -> null
     }
 
-    val hardGeometryIssue = if (manualMode) null else when {
+    val hardGeometryIssue = when {
         isSolidEndMill && overhangCorrection == null ->
             "Отношение вылета L/D больше 5. Для такого вылета поправки справочника не заданы — расчёт остановлен."
         areaProduct != null && referenceMaxArea != null &&
@@ -255,7 +274,7 @@ fun CalculatorScreen(padding: PaddingValues) {
             "Произведение ap×ae превышает предел таблицы 6.23. Раздели обработку на несколько проходов."
         else -> null
     }
-    val geometryInputIssue = if (manualMode) null else when {
+    val geometryInputIssue = when {
         (axialDepthText.isNotBlank() && (axialDepth == null || !axialDepth.isFinite() || axialDepth <= 0.0)) ->
             "Глубина ap должна быть положительным числом."
         (radialWidthText.isNotBlank() && (radialWidth == null || !radialWidth.isFinite() || radialWidth <= 0.0)) ->
@@ -265,9 +284,9 @@ fun CalculatorScreen(padding: PaddingValues) {
         (overhangText.isNotBlank() && (overhang == null || !overhang.isFinite() || overhang <= 0.0)) ->
             "Вылет L должен быть положительным числом."
         hardGeometryIssue != null -> hardGeometryIssue
-        manualInputIssue != null -> manualInputIssue
-        referenceFzIssue != null && !allowEstimatedProfiles && !manualMode -> referenceFzIssue
-        tableGeometryIssue != null && referenceFzCandidate && !allowEstimatedProfiles && !manualMode -> tableGeometryIssue
+        manualMode && manualInputIssue != null -> manualInputIssue
+        !manualMode && referenceFzIssue != null && !allowEstimatedProfiles -> referenceFzIssue
+        !manualMode && tableGeometryIssue != null && referenceFzCandidate && !allowEstimatedProfiles -> tableGeometryIssue
         isSolidEndMill && !allowEstimatedProfiles && !manualMode && referenceTable == null ->
             "Для выбранного сочетания пока нет подключённой табличной подачи. Включи оценочный профиль только для приблизительного расчёта."
         else -> null
@@ -300,7 +319,7 @@ fun CalculatorScreen(padding: PaddingValues) {
         selectedRpmStep * effectiveTeeth * recommendedFz
     } else null
     val selectedFeedStep = if ((is6T13 && feedAxis == "Z") ||
-        (isEndMill && operationType == "Вертикальное врезание") ||
+        (isEndMill && operationType == "Вертикальное врезание" && !manualMode) ||
         geometryInputIssue != null || (referenceFzIssue != null && !allowEstimatedProfiles && !manualMode)
     ) {
         null
@@ -329,7 +348,7 @@ fun CalculatorScreen(padding: PaddingValues) {
         machine == null -> "Добавь станок в каталоге «Станки»."
         geometryInputIssue != null -> geometryInputIssue
         referenceFzIssue != null && !allowEstimatedProfiles && !manualMode -> referenceFzIssue
-        isEndMill && operationType == "Вертикальное врезание" -> "Для вертикального врезания нужна отдельная табличная подача SBP из таблицы 6.27. Пока этот режим не выдаётся как обычная рабочая подача."
+        isEndMill && operationType == "Вертикальное врезание" && !manualMode -> "Для вертикального врезания нужна отдельная табличная подача SBP из таблицы 6.27. Пока этот режим не выдаётся как обычная рабочая подача."
         is6T13 && feedAxis == "Z" -> "Для оси Z 6Т13-29 известен максимум 530 мм/мин, но точные ступени не подтверждены. Автоматический подбор для Z отключён."
         material == null -> "Добавь материал заготовки в каталоге «Материалы»."
         tool == null -> "Добавь фрезу в каталоге «Инструмент»."
@@ -403,6 +422,7 @@ fun CalculatorScreen(padding: PaddingValues) {
                         manualMode = false
                         manualVcText = ""
                         manualFzText = ""
+                        allowEstimatedProfiles = false
                     }
                 )
                 Selector(
@@ -704,39 +724,6 @@ private fun isCarbideCutterMaterial(tool: ToolEntity?): Boolean {
         "вк2", "вк4", "вк5м", "вк6", "вк8", "вк10", "вк10-ом", "вк3м", "вк6м", "вк8в"
     ).any { value.contains(it) } ||
         Regex("""\bвк\d+[а-яё]*\b""").containsMatchIn(value)
-}
-
-/**
- * Kosovskiy, "Справочник фрезеровщика", 2001, table 6.23.
- * Returns the conservative maximum ap*ae (mm²) for end mills.
- * For an intermediate diameter, the next lower tabulated diameter is used.
- */
-private fun endMillReferenceMaxArea(
-    diameterMm: Double,
-    workMaterialText: String,
-    isHss: Boolean,
-    isCarbide: Boolean
-): Double? {
-    if (!diameterMm.isFinite() || diameterMm < 8.0 || diameterMm > 63.0) return null
-    val diameters = listOf(8.0, 12.0, 16.0, 20.0, 25.0, 32.0, 36.0)
-    val index = diameters.indexOfLast { it <= diameterMm }
-    if (index < 0) return null
-    val isAluminium = workMaterialText.contains("алю")
-    // Table 6.23 contains structural steels and aluminium alloys only.
-    // It does not provide a cast-iron column.
-    val isStructuralSteel = workMaterialText.contains("сталь") && !workMaterialText.contains("нержав")
-    if (!isAluminium && !isStructuralSteel) return null
-
-    val values = when {
-        isAluminium && isHss -> listOf(100.0, 140.0, 200.0, 300.0, 400.0, 600.0, 1000.0)
-        isAluminium && isCarbide -> return null // table 6.23 does not provide this combination
-        isStructuralSteel && isHss ->
-            listOf(65.0, 100.0, 140.0, 200.0, 300.0, 400.0, 600.0)
-        isStructuralSteel && isCarbide ->
-            listOf(0.0, 65.0, 100.0, 140.0, 200.0, 300.0, 400.0)
-        else -> return null
-    }
-    return values[index].takeIf { it > 0.0 }
 }
 
 private fun cuttingPreset(material: WorkMaterialEntity, tool: ToolEntity?): CuttingPreset? {
