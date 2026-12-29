@@ -152,7 +152,7 @@ fun CalculatorScreen(padding: PaddingValues) {
     val referenceFzCandidate = referenceTable != null
     val advancedInputsRequired =
         (referenceFzCandidate && !manualMode) || table628Mode
-    val advancedInputsVisible = showAdvancedInputs || advancedInputsRequired
+    val advancedInputsVisible = showAdvancedInputs
 
     // Table 6.23's steel column covers both constructional steels and cast irons.
     val workpieceFamily = when {
@@ -533,7 +533,7 @@ fun CalculatorScreen(padding: PaddingValues) {
 
         Card(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).clickable {
-                if (!advancedInputsRequired) showAdvancedInputs = !showAdvancedInputs
+                showAdvancedInputs = !showAdvancedInputs
             },
             colors = CardDefaults.cardColors(containerColor = CalculatorPanel),
             shape = RoundedCornerShape(16.dp)
@@ -546,7 +546,7 @@ fun CalculatorScreen(padding: PaddingValues) {
                     Text("Дополнительные настройки", fontWeight = FontWeight.SemiBold)
                     Text(
                         when {
-                            advancedInputsRequired -> "Обязательны для выбранной справочной таблицы"
+                            advancedInputsRequired -> "Для табличной подачи нужны ap, ae, вылет и поправки"
                             advancedInputsVisible -> "Операция, геометрия, тип расчёта и СОЖ"
                             else -> "Операция, ap/ae, вылет, поправки и ручной режим"
                         },
@@ -556,7 +556,7 @@ fun CalculatorScreen(padding: PaddingValues) {
                 }
                 Text(
                     when {
-                        advancedInputsRequired -> "ОБЯЗАТЕЛЬНО"
+                        advancedInputsRequired -> "ЗАПОЛНИТЬ"
                         advancedInputsVisible -> "Скрыть"
                         else -> "Показать"
                     },
@@ -645,48 +645,28 @@ fun CalculatorScreen(padding: PaddingValues) {
                         )
                     }
                 }
-                Text("Тип расчёта", color = CalculatorMuted)
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (isSolidEndMill && isStructuralSteelWorkpiece && isStandardHssTool) {
-                        FilterChip(
-                            selected = table628Mode,
-                            onClick = {
-                                table628Mode = !table628Mode
-                                if (table628Mode) {
-                                    manualMode = false
-                                    allowEstimatedProfiles = false
-                                }
-                            },
-                            label = { Text(if (table628Mode) "Таблица 6.28 активна: Vc по справочнику" else "Скорость по таблице 6.28 (HSS / сталь)") }
-                        )
+                Selector(
+                    label = "Источник режима",
+                    selected = when {
+                        table628Mode -> "Таблица 6.28"
+                        manualMode -> "Ввод по паспорту"
+                        allowEstimatedProfiles -> "Предварительная оценка"
+                        else -> "Только табличные данные"
+                    },
+                    options = buildList {
+                        add("Только табличные данные")
+                        add("Предварительная оценка")
+                        add("Ввод по паспорту")
+                        if (isSolidEndMill && isStructuralSteelWorkpiece && isStandardHssTool) {
+                            add("Таблица 6.28")
+                        }
+                    }.map { it to it },
+                    onSelect = { mode ->
+                        manualMode = mode == "Ввод по паспорту"
+                        allowEstimatedProfiles = mode == "Предварительная оценка"
+                        table628Mode = mode == "Таблица 6.28"
                     }
-                    FilterChip(
-                        selected = manualMode,
-                        onClick = {
-                            manualMode = !manualMode
-                            if (manualMode) {
-                                allowEstimatedProfiles = false
-                                table628Mode = false
-                            }
-                        },
-                        label = { Text(if (manualMode) "Ручной ввод Vc и fz" else "Ввести паспортные Vc/fz") }
-                    )
-                    if (!manualMode && !table628Mode && isSolidEndMill) {
-                        FilterChip(
-                            selected = allowEstimatedProfiles,
-                            onClick = {
-                                allowEstimatedProfiles = !allowEstimatedProfiles
-                                if (allowEstimatedProfiles) {
-                                    manualMode = false
-                                    table628Mode = false
-                                }
-                            },
-                            label = {
-                                Text(if (allowEstimatedProfiles) "Предварительный режим включён" else "Включить предварительный режим (оценка)")
-                            }
-                        )
-                    }
-                }
+                )
                 if (table628Mode) {
                     OutlinedTextField(
                         value = table628FzText,
@@ -697,29 +677,18 @@ fun CalculatorScreen(padding: PaddingValues) {
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
                     )
-                    Text("Период стойкости инструмента T", color = CalculatorMuted)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf(20, 35, 60, 100, 150, 200, 300).forEach { life ->
-                            FilterChip(
-                                selected = table628ToolLifeMinutes == life,
-                                onClick = { table628ToolLifeMinutes = life },
-                                label = { Text(life.toString()) }
-                            )
-                        }
-                    }
-                    Text("Состояние поверхности заготовки", color = CalculatorMuted)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(
-                            selected = !table628SurfaceHasCrust,
-                            onClick = { table628SurfaceHasCrust = false },
-                            label = { Text("Без корки") }
-                        )
-                        FilterChip(
-                            selected = table628SurfaceHasCrust,
-                            onClick = { table628SurfaceHasCrust = true },
-                            label = { Text("С коркой") }
-                        )
-                    }
+                    Selector(
+                        label = "Стойкость инструмента T",
+                        selected = "$table628ToolLifeMinutes мин",
+                        options = listOf(20, 35, 60, 100, 150, 200, 300).map { "$it мин" to it },
+                        onSelect = { table628ToolLifeMinutes = it }
+                    )
+                    Selector(
+                        label = "Состояние поверхности",
+                        selected = if (table628SurfaceHasCrust) "С коркой" else "Без корки",
+                        options = listOf("Без корки" to false, "С коркой" to true),
+                        onSelect = { table628SurfaceHasCrust = it }
+                    )
                     Text(
                         "Таблица 6.28 даёт скорость Vc для HSS-концевых фрез по конструкционным сталям. Требуются твёрдость HB и группа стали в карточке материала, глубина ap, диаметр D, фактическое fz, корка и период стойкости T. Табличная мощность пока не рассчитывается; применение СОЖ сверяй с конкретной технологией.",
                         color = CalculatorAccent,
@@ -760,12 +729,12 @@ fun CalculatorScreen(padding: PaddingValues) {
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
-                    Text("Охлаждение", color = CalculatorMuted, style = MaterialTheme.typography.labelMedium)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("Без СОЖ", "СОЖ", "Воздух").forEach { item ->
-                        FilterChip(selected = coolant == item, onClick = { coolant = item }, label = { Text(item) })
-                    }
-                }
+                Selector(
+                    label = "Охлаждение",
+                    selected = coolant,
+                    options = listOf("Без СОЖ", "СОЖ", "Воздух").map { it to it },
+                    onSelect = { coolant = it }
+                )
                 Text(
                     when {
                         table628Mode -> "Для таблицы 6.28 требуется СОЖ."
@@ -776,6 +745,7 @@ fun CalculatorScreen(padding: PaddingValues) {
                     color = CalculatorMuted,
                     style = MaterialTheme.typography.bodySmall
                 )
+
                 }
             }
         }
