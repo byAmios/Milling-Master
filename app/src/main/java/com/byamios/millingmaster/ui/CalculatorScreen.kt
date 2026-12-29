@@ -35,12 +35,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.byamios.millingmaster.data.MachineEntity
 import com.byamios.millingmaster.data.MillingDatabaseProvider
 import com.byamios.millingmaster.data.ToolEntity
 import com.byamios.millingmaster.data.WorkMaterialEntity
 import com.byamios.millingmaster.domain.MillingCalculator
 import com.byamios.millingmaster.domain.MillingInput
 import java.util.Locale
+import kotlin.math.PI
 import kotlin.math.sqrt
 
 private val CalculatorPanel = Color(0xFF1B2228)
@@ -60,13 +62,16 @@ fun CalculatorScreen(padding: PaddingValues) {
     val context = LocalContext.current
     val database = remember(context) { MillingDatabaseProvider.get(context) }
     val materials by database.workMaterialDao().observeAll().collectAsState(initial = emptyList())
+    val machines by database.machineDao().observeAll().collectAsState(initial = emptyList())
     val tools by database.toolDao().observeAll().collectAsState(initial = emptyList())
 
+    var selectedMachine by remember { mutableStateOf<MachineEntity?>(null) }
     var selectedMaterial by remember { mutableStateOf<WorkMaterialEntity?>(null) }
     var selectedTool by remember { mutableStateOf<ToolEntity?>(null) }
     var diameter by remember { mutableStateOf("16") }
     var coolant by remember { mutableStateOf("Без СОЖ") }
 
+    val machine = selectedMachine ?: machines.firstOrNull { it.name.contains("FU 400 R", true) } ?: machines.firstOrNull()
     val material = selectedMaterial ?: materials.firstOrNull { it.name.contains("медь", true) } ?: materials.firstOrNull()
     val tool = selectedTool ?: tools.firstOrNull { it.toolMaterial.contains("Р6М5", true) } ?: tools.firstOrNull()
     val diameterValue = diameter.replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() && it > 0.0 }
@@ -81,7 +86,17 @@ fun CalculatorScreen(padding: PaddingValues) {
     val operationFactor = 0.70 // Conservative default assumes a demanding full-width engagement.
     val recommendedVc = preset?.vc?.times(coolantFactor)
     val recommendedFz = preset?.fzAt16?.times(diameterFactor)?.times(operationFactor)
-    val result = if (diameterValue != null && teeth != null && teeth > 0 &&
+    val machineMaxRpm = when {
+        machine?.name?.contains("FU 400 R", true) == true -> 1400
+        machine?.name?.contains("6Т13-29", true) == true -> 1600
+        else -> null
+    }
+    val machineMaxFeed = when {
+        machine?.name?.contains("FU 400 R", true) == true -> 800.0
+        machine?.name?.contains("6Т13-29", true) == true -> 1600.0
+        else -> null
+    }
+    val rawResult = if (diameterValue != null && teeth != null && teeth > 0 &&
         recommendedVc != null && recommendedFz != null
     ) {
         MillingCalculator.calculate(
@@ -95,6 +110,17 @@ fun CalculatorScreen(padding: PaddingValues) {
             )
         )
     } else null
+    val result = rawResult?.let { raw ->
+        val actualRpm = machineMaxRpm?.let { raw.rpm.coerceAtMost(it) } ?: raw.rpm
+        val actualFeed = machineMaxFeed?.let { raw.feedMmMin.coerceAtMost(it) } ?: raw.feedMmMin
+        raw.copy(
+            rpm = actualRpm,
+            actualCuttingSpeedMMin = PI * (diameterValue ?: 1.0) * actualRpm / 1000.0,
+            feedMmMin = actualFeed
+        )
+    }
+    val machineLimited = rawResult != null && result != null &&
+        (rawResult.rpm != result.rpm || rawResult.feedMmMin > result.feedMmMin)
 
     Column(
         modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()),
@@ -111,6 +137,16 @@ fun CalculatorScreen(padding: PaddingValues) {
             shape = RoundedCornerShape(18.dp)
         ) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                Text("СТАНОК", color = CalculatorAccent, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                Selector(
+                    label = "Станок",
+                    selected = machine?.name ?: "Нет станков",
+                    options = machines.map { it to it.name },
+                    onSelect = { selectedMachine = it }
+                )
+                machine?.notes?.takeIf { it.isNotBlank() }?.let {
+                    Text(it, color = CalculatorMuted, style = MaterialTheme.typography.bodySmall)
+                }
                 Text("ЧТО ОБРАБАТЫВАЕМ", color = CalculatorAccent, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                 Selector(
                     label = "Материал заготовки",
@@ -154,6 +190,14 @@ fun CalculatorScreen(padding: PaddingValues) {
                     ResultLine("Скорость резания Vc", "${recommendedVc.formatNumber()} м/мин")
                     ResultLine("Подача на зуб fz", "${recommendedFz.formatNumber()} мм/зуб")
                     ResultLine("Количество зубьев", "${teeth} шт.")
+                    ResultLine("Фактическая скорость резания", "${result.actualCuttingSpeedMMin.formatNumber()} м/мин")
+                    if (machineLimited) {
+                        Text(
+                            "Режим ограничен возможностями выбранного станка. Промежуточные ступени оборотов и подач пока не учитываются.",
+                            color = CalculatorAccent,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
                     Text(preset.sourceLabel, color = CalculatorMuted, style = MaterialTheme.typography.bodySmall)
                     Text(preset.note, color = CalculatorMuted, style = MaterialTheme.typography.bodySmall)
                 }
