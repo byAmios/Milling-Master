@@ -83,14 +83,18 @@ fun CalculatorScreen(padding: PaddingValues) {
     val teeth = teethInput?.toIntOrNull() ?: if (teethInput == null) catalogTeeth else null
     val preset = material?.let { cuttingPreset(it, tool) }
     val diameterFactor = diameterValue?.let { sqrt(it / 16.0).coerceIn(0.5, 1.5) } ?: 1.0
+    // Conservative heuristic correction for the selected cooling method.
+    // It is applied to both cutting speed and chip load so the choice affects
+    // spindle speed as well as table feed. These are starting-point factors,
+    // not manufacturer catalogue values.
     val coolantFactor = when (coolant) {
-        "СОЖ" -> 1.0
+        "СОЖ" -> 1.00
         "Воздух" -> 0.95
         else -> 0.85
     }
     val operationFactor = 0.70 // Conservative default assumes a demanding full-width engagement.
     val recommendedVc = preset?.vc?.times(coolantFactor)
-    val recommendedFz = preset?.fzAt16?.times(diameterFactor)?.times(operationFactor)
+    val recommendedFz = preset?.fzAt16?.times(diameterFactor)?.times(operationFactor)?.times(coolantFactor)
     val isFu400R = machine?.name?.contains("FU 400 R", true) == true
     val is6T13 = machine?.name?.contains("6Т13-29", true) == true
     val rawResult = if (diameterValue != null && teeth != null && teeth > 0 &&
