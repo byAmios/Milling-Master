@@ -17,6 +17,29 @@ object MillingReferenceTables {
 
     private val aluminiumDiameters = listOf(8.0, 12.0, 16.0, 20.0, 25.0, 32.0, 63.0)
 
+    private val castIronDiameters = listOf(8.0, 10.0, 12.0, 16.0, 20.0, 25.0, 32.0, 36.0)
+
+    // Kosovskiy, 2001, table 6.24: cast iron, solid end mills.
+    // The printed table contains separate HSS and carbide groups; the
+    // values in the source are identical in the two groups.
+    private val castIronFeedRows = listOf(
+        AluminiumHssFeedRow(5.0, listOf(0.09, 0.10, 0.12, 0.12, 0.17, 0.21, 0.23, null)),
+        AluminiumHssFeedRow(10.0, listOf(0.08, 0.08, 0.10, 0.11, 0.15, 0.18, 0.19, 0.23)),
+        AluminiumHssFeedRow(15.0, listOf(0.07, 0.07, 0.09, 0.10, 0.13, 0.16, 0.17, 0.21)),
+        AluminiumHssFeedRow(20.0, listOf(0.06, 0.06, 0.08, 0.09, 0.12, 0.14, 0.15, 0.19)),
+        AluminiumHssFeedRow(30.0, listOf(0.05, 0.05, 0.07, 0.08, 0.10, 0.13, 0.15, 0.17)),
+        AluminiumHssFeedRow(40.0, listOf(0.04, 0.04, 0.06, 0.07, 0.08, 0.12, 0.13, 0.15)),
+        AluminiumHssFeedRow(50.0, listOf(null, 0.04, 0.05, 0.06, 0.07, 0.10, 0.11, 0.12)),
+        AluminiumHssFeedRow(65.0, listOf(null, null, 0.04, 0.05, 0.06, 0.08, 0.09, 0.11)),
+        AluminiumHssFeedRow(80.0, listOf(null, null, null, 0.04, 0.05, 0.07, 0.08, 0.10)),
+        AluminiumHssFeedRow(100.0, listOf(null, null, null, null, 0.04, 0.06, 0.07, 0.09)),
+        AluminiumHssFeedRow(140.0, listOf(null, null, null, null, null, 0.05, 0.06, 0.08)),
+        AluminiumHssFeedRow(200.0, listOf(null, null, null, null, null, null, 0.05, 0.07)),
+        AluminiumHssFeedRow(300.0, listOf(null, null, null, null, null, null, null, 0.06)),
+        AluminiumHssFeedRow(400.0, listOf(null, null, null, null, null, null, null, 0.05)),
+        AluminiumHssFeedRow(600.0, listOf(null, null, null, null, null, null, null, null))
+    )
+
     // The 50 mm² row is cross-checked against the 1992 edition of the same
     // handbook, which preserves the complete row in searchable text.
     private val aluminiumHssFeedRows = listOf(
@@ -39,33 +62,53 @@ object MillingReferenceTables {
     )
 
     /**
-     * Returns a tabulated fz in mm/tooth, or null outside the table domain.
-     *
-     * Exact area rows use their exact cell. Between area rows, the lower
-     * feed of the two neighboring cells is used. Between diameter columns,
-     * the lower-diameter column is selected. No extrapolation or interpolation
-     * is performed.
+     * Conservative bounded lookup shared by the handbook feed tables.
+     * Exact area rows use the exact cell. Between two rows both cells must
+     * exist; the smaller feed is selected. Missing cells are never bridged.
      */
+    private fun conservativeLookup(
+        diameterMm: Double,
+        areaProductMm2: Double,
+        diameters: List<Double>,
+        rows: List<AluminiumHssFeedRow>
+    ): Double? {
+        if (!diameterMm.isFinite() || diameterMm < diameters.first() ||
+            diameterMm > diameters.last()
+        ) return null
+        if (!areaProductMm2.isFinite() || areaProductMm2 < rows.first().areaProductMm2 ||
+            areaProductMm2 > rows.last().areaProductMm2
+        ) return null
+
+        val diameterIndex = diameters.indexOfLast { it <= diameterMm }
+        val exactRow = rows.firstOrNull { it.areaProductMm2 == areaProductMm2 }
+        if (exactRow != null) return exactRow.feedsByDiameter.getOrNull(diameterIndex)
+
+        val lowerRow = rows.lastOrNull { it.areaProductMm2 < areaProductMm2 } ?: return null
+        val upperRow = rows.firstOrNull { it.areaProductMm2 > areaProductMm2 } ?: return null
+        val lowerFeed = lowerRow.feedsByDiameter.getOrNull(diameterIndex) ?: return null
+        val upperFeed = upperRow.feedsByDiameter.getOrNull(diameterIndex) ?: return null
+        return minOf(lowerFeed, upperFeed)
+    }
+
+    /** Kosovskiy, 2001, table 6.26: HSS end mills on aluminium alloys. */
     fun aluminiumHssEndMillFeedPerTooth(
         diameterMm: Double,
         areaProductMm2: Double
-    ): Double? {
-        if (!diameterMm.isFinite() || diameterMm < aluminiumDiameters.first() ||
-            diameterMm > aluminiumDiameters.last()
-        ) return null
-        if (!areaProductMm2.isFinite() ||
-            areaProductMm2 < aluminiumHssFeedRows.first().areaProductMm2 ||
-            areaProductMm2 > aluminiumHssFeedRows.last().areaProductMm2
-        ) return null
+    ): Double? = conservativeLookup(
+        diameterMm,
+        areaProductMm2,
+        aluminiumDiameters,
+        aluminiumHssFeedRows
+    )
 
-        val diameterIndex = aluminiumDiameters.indexOfLast { it <= diameterMm }
-        val exactRow = aluminiumHssFeedRows.firstOrNull { it.areaProductMm2 == areaProductMm2 }
-        if (exactRow != null) return exactRow.feedsByDiameter.getOrNull(diameterIndex)
-
-        val lowerRow = aluminiumHssFeedRows.lastOrNull { it.areaProductMm2 < areaProductMm2 }
-        val upperRow = aluminiumHssFeedRows.firstOrNull { it.areaProductMm2 > areaProductMm2 }
-        val lowerFeed = lowerRow?.feedsByDiameter?.getOrNull(diameterIndex)
-        val upperFeed = upperRow?.feedsByDiameter?.getOrNull(diameterIndex)
-        return listOfNotNull(lowerFeed, upperFeed).minOrNull()
-    }
+    /** Kosovskiy, 2001, table 6.24: HSS or carbide end mills on cast iron. */
+    fun castIronEndMillFeedPerTooth(
+        diameterMm: Double,
+        areaProductMm2: Double
+    ): Double? = conservativeLookup(
+        diameterMm,
+        areaProductMm2,
+        castIronDiameters,
+        castIronFeedRows
+    )
 }
