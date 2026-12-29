@@ -145,7 +145,7 @@ fun MaterialCatalogScreen(padding: PaddingValues) {
         Spacer(Modifier.height(12.dp))
         OutlinedTextField(search, { search = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Поиск по материалам") }, singleLine = true)
         Spacer(Modifier.height(10.dp))
-        val filteredMaterials = materials.filter { (it.name + " " + it.grade + " " + it.groupName + " " + it.hardnessHB.orEmpty() + " " + it.notes).contains(search, ignoreCase = true) }
+        val filteredMaterials = materials.filter { (it.name + " " + it.grade + " " + it.groupName + " " + it.hardnessHB?.toString().orEmpty() + " " + it.notes).contains(search, ignoreCase = true) }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
             items(filteredMaterials, key = { it.id }) { material ->
                 Card(colors = CardDefaults.cardColors(containerColor = CatalogPanel), shape = RoundedCornerShape(16.dp)) {
