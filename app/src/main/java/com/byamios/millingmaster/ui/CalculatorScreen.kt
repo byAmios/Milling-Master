@@ -72,13 +72,15 @@ fun CalculatorScreen(padding: PaddingValues) {
     var selectedMaterial by remember { mutableStateOf<WorkMaterialEntity?>(null) }
     var selectedTool by remember { mutableStateOf<ToolEntity?>(null) }
     var diameter by remember { mutableStateOf("16") }
+    var teethInput by remember { mutableStateOf<String?>(null) }
     var coolant by remember { mutableStateOf("Без СОЖ") }
 
     val machine = selectedMachine ?: machines.firstOrNull { it.name.contains("FU 400 R", true) } ?: machines.firstOrNull()
     val material = selectedMaterial ?: materials.firstOrNull { it.name.contains("медь", true) } ?: materials.firstOrNull()
     val tool = selectedTool ?: tools.firstOrNull { it.toolMaterial.contains("Р6М5", true) } ?: tools.firstOrNull()
     val diameterValue = diameter.replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() && it > 0.0 }
-    val teeth = tool?.cuttingEdges ?: tool?.insertCount
+    val catalogTeeth = tool?.cuttingEdges ?: tool?.insertCount
+    val teeth = teethInput?.toIntOrNull() ?: if (teethInput == null) catalogTeeth else null
     val preset = material?.let { cuttingPreset(it, tool) }
     val diameterFactor = diameterValue?.let { sqrt(it / 16.0).coerceIn(0.5, 1.5) } ?: 1.0
     val coolantFactor = when (coolant) {
@@ -163,7 +165,10 @@ fun CalculatorScreen(padding: PaddingValues) {
                     label = "Фреза",
                     selected = tool?.name ?: "Список инструмента пуст",
                     options = tools.map { it to it.name },
-                    onSelect = { selectedTool = it }
+                    onSelect = {
+                        selectedTool = it
+                        teethInput = null
+                    }
                 )
                 OutlinedTextField(
                     value = diameter,
@@ -172,6 +177,15 @@ fun CalculatorScreen(padding: PaddingValues) {
                     label = { Text("Диаметр фрезы, мм") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                )
+                OutlinedTextField(
+                    value = teethInput ?: catalogTeeth?.toString().orEmpty(),
+                    onValueChange = { teethInput = it.filter(Char::isDigit) },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Количество зубьев фрезы") },
+                    supportingText = { Text("Для концевой фрезы укажи число режущих зубьев. Значение из карточки инструмента можно изменить.") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                 )
                 Text("Охлаждение", color = CalculatorMuted)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -225,7 +239,7 @@ fun CalculatorScreen(padding: PaddingValues) {
                             belowMachineMinimum -> "Расчётные обороты или подача ниже минимальной ступени FU 400 R (28 об/мин или 16 мм/мин). Не повышаю значение автоматически: требуется другой инструмент, диаметр или уточнение режима."
                             material == null -> "Добавь материал заготовки в каталоге «Материалы»."
                             tool == null -> "Добавь фрезу в каталоге «Инструмент»."
-                            teeth == null || teeth <= 0 -> "У выбранной фрезы не указано число зубьев/пластин. Заполни это поле в карточке инструмента — приложение сможет рассчитать подачу."
+                            teeth == null || teeth <= 0 -> "Укажи корректное количество зубьев фрезы (целое число больше нуля)."
                             else -> "Проверь диаметр фрезы и выбранные данные."
                         },
                         color = CalculatorMuted
