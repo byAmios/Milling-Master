@@ -316,11 +316,12 @@ private fun <T> Selector(
         )
         ExposedDropdownMenu(
             expanded = expanded && options.isNotEmpty(),
-            onDismissRequest = { expanded = false }
+            onDismissRequest = { expanded = false },
+            containerColor = MaterialTheme.colorScheme.surface
         ) {
             options.forEach { (value, title) ->
                 DropdownMenuItem(
-                    text = { Text(title) },
+                    text = { Text(title, color = MaterialTheme.colorScheme.onSurface) },
                     onClick = {
                         onSelect(value)
                         expanded = false
