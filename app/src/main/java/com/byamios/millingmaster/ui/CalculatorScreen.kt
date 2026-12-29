@@ -102,12 +102,12 @@ fun CalculatorScreen(padding: PaddingValues) {
             )
         )
     } else null
-    val fuRpmSteps = listOf(28, 35.5, 45, 56, 71, 90, 112, 140, 180, 224, 280, 355, 450, 560, 710, 900, 1120, 1400)
+    val fuRpmSteps = listOf(28.0, 35.5, 45.0, 56.0, 71.0, 90.0, 112.0, 140.0, 180.0, 224.0, 280.0, 355.0, 450.0, 560.0, 710.0, 900.0, 1120.0, 1400.0)
     val fuFeedSteps = listOf(16.0, 20.0, 25.0, 31.5, 40.0, 50.0, 63.0, 80.0, 100.0, 125.0, 160.0, 200.0, 250.0, 315.0, 400.0, 500.0, 630.0, 800.0)
     val selectedRpmStep = rawResult?.let { raw ->
         if (isFu400R) fuRpmSteps.filter { it <= raw.rpm }.maxOrNull()
-        else if (is6T13) raw.rpm.coerceAtMost(1600)
-        else raw.rpm
+        else if (is6T13) raw.rpm.coerceAtMost(1600).toDouble()
+        else raw.rpm.toDouble()
     }
     val selectedFeedStep = rawResult?.let { raw ->
         if (isFu400R) fuFeedSteps.filter { it <= raw.feedMmMin }.maxOrNull()
@@ -189,12 +189,13 @@ fun CalculatorScreen(padding: PaddingValues) {
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("РЕКОМЕНДУЕМЫЙ СТАРТОВЫЙ РЕЖИМ", color = CalculatorGreen, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                    ResultLine("Обороты шпинделя", "${result.rpm} об/мин", true)
+                    ResultLine("Обороты шпинделя", "${selectedRpmStep?.formatMachineStep()} об/мин", true)
                     ResultLine("Минутная подача", "${result.feedMmMin.formatNumber()} мм/мин", true)
                     ResultLine("Скорость резания Vc", "${recommendedVc.formatNumber()} м/мин")
                     ResultLine("Подача на зуб fz", "${recommendedFz.formatNumber()} мм/зуб")
                     ResultLine("Количество зубьев", "${teeth} шт.")
                     ResultLine("Фактическая скорость резания", "${result.actualCuttingSpeedMMin.formatNumber()} м/мин")
+                    ResultLine("Фактическая подача на зуб", "${(result.feedMmMin / ((selectedRpmStep ?: 1.0) * (teeth ?: 1))).formatNumber()} мм/зуб")
                     if (machineLimited) {
                         Text(
                             "Режим ограничен возможностями выбранного станка. Промежуточные ступени оборотов и подач пока не учитываются.",
@@ -321,3 +322,5 @@ private fun ResultLine(label: String, value: String, emphasized: Boolean = false
 }
 
 private fun Double.formatNumber(): String = String.format(Locale("ru", "RU"), "%.2f", this)
+
+private fun Double.formatMachineStep(): String = if (this % 1.0 == 0.0) this.toInt().toString() else String.format(Locale("ru", "RU"), "%.1f", this)
