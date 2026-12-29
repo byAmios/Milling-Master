@@ -30,12 +30,13 @@ fun DatabaseInitializer() {
                     notes = "Горизонтально-фрезерный. 18 ступеней шпинделя: 28–1400 об/мин; 18 ступеней подачи X/Y: 16–800 мм/мин."
                 )
             )
-        } else {
+        } else if (fuMachine.name.contains("FSS", ignoreCase = true) ||
+            fuMachine.model.contains("FSS", ignoreCase = true)) {
+            // Migrate the old alias once, but preserve user-entered notes.
             database.machineDao().update(
                 fuMachine.copy(
                     name = "FU 400 R",
-                    model = "FU 400 R",
-                    notes = "Горизонтально-фрезерный. 18 ступеней шпинделя: 28–1400 об/мин; 18 ступеней подачи X/Y: 16–800 мм/мин."
+                    model = "FU 400 R"
                 )
             )
         }
