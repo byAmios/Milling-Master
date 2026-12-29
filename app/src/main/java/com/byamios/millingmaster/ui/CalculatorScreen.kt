@@ -75,6 +75,7 @@ fun CalculatorScreen(padding: PaddingValues) {
     var teethInput by remember { mutableStateOf<String?>(null) }
     var teethInputToolId by remember { mutableStateOf<Long?>(null) }
     var coolant by remember { mutableStateOf("Без СОЖ") }
+    var feedAxis by remember { mutableStateOf("X/Y") }
 
     // Resolve selected records against the live database lists: a deleted item
     // must not remain silently usable through stale Compose state.
@@ -98,18 +99,12 @@ fun CalculatorScreen(padding: PaddingValues) {
     val teeth = if (activeTeethInput == null) catalogTeeth else activeTeethInput.toIntOrNull()
     val preset = material?.let { cuttingPreset(it, tool) }
     val diameterFactor = diameterValue?.let { sqrt(it / 16.0).coerceIn(0.5, 1.5) } ?: 1.0
-    // Conservative, application-defined correction to cutting speed only.
-    // It is not a universal coolant rule or a manufacturer catalogue value.
-    val coolantFactor = when (coolant) {
-        "СОЖ" -> 1.00
-        "Воздух" -> 0.95
-        else -> 0.85
-    }
-    val operationFactor = 0.70 // Conservative default assumes a demanding full-width engagement.
-    val recommendedVc = preset?.vc?.times(coolantFactor)
-    // Coolant may justify a conservative cutting-speed correction in this
-    // heuristic profile, but it does not universally change chip load per tooth.
-    val recommendedFz = preset?.fzAt16?.times(diameterFactor)?.times(operationFactor)
+    // Coolant alone does not provide a defensible universal multiplier for Vc or fz.
+    // Keep the selected method visible, but do not alter cutting data without
+    // a tool/material-specific manufacturer recommendation.
+    val recommendedVc = preset?.vc
+    // These are preliminary heuristic values, not verified catalogue data.
+    val recommendedFz = preset?.fzAt16?.times(diameterFactor)
     val isFu400R = MachineStepSelector.isFu400R(machine?.name, machine?.model)
     val is6T13 = MachineStepSelector.is6T13_29(machine?.name, machine?.model)
     val rawResult = if (diameterValue != null && teeth != null && teeth > 0 &&
@@ -139,11 +134,15 @@ fun CalculatorScreen(padding: PaddingValues) {
     val feedAtSelectedRpm = if (selectedRpmStep != null && teeth != null && recommendedFz != null) {
         selectedRpmStep * teeth * recommendedFz
     } else null
-    val selectedFeedStep = feedAtSelectedRpm?.let { feed ->
-        when {
-            isFu400R -> MachineStepSelector.selectFu400Feed(feed)
-            is6T13 -> MachineStepSelector.select6T13Feed(feed)
-            else -> feed
+    val selectedFeedStep = if (is6T13 && feedAxis == "Z") {
+        null
+    } else {
+        feedAtSelectedRpm?.let { feed ->
+            when {
+                isFu400R -> MachineStepSelector.selectFu400Feed(feed)
+                is6T13 -> MachineStepSelector.select6T13Feed(feed)
+                else -> feed
+            }
         }
     }
     val result = if (rawResult != null && selectedRpmStep != null && selectedFeedStep != null) {
@@ -156,9 +155,10 @@ fun CalculatorScreen(padding: PaddingValues) {
     val machineLimited = rawResult != null && result != null &&
         (rawResult.rpmExact > (selectedRpmStep ?: 0.0) || (feedAtSelectedRpm ?: 0.0) > (selectedFeedStep ?: 0.0))
     val belowMachineMinimum = (isFu400R || is6T13) && rawResult != null &&
-        (selectedRpmStep == null || selectedFeedStep == null)
+        (selectedRpmStep == null || (selectedFeedStep == null && !(is6T13 && feedAxis == "Z")))
     val calculationIssue = when {
         machine == null -> "Добавь станок в каталоге «Станки»."
+        is6T13 && feedAxis == "Z" -> "Для оси Z 6Т13-29 известен максимум 530 мм/мин, но точные ступени не подтверждены. Автоматический подбор для Z отключён."
         material == null -> "Добавь материал заготовки в каталоге «Материалы»."
         tool == null -> "Добавь фрезу в каталоге «Инструмент»."
         diameterValue == null -> "Проверь диаметр: нужно положительное число, например 16."
@@ -199,7 +199,13 @@ fun CalculatorScreen(padding: PaddingValues) {
                     Text(it, color = CalculatorMuted, style = MaterialTheme.typography.bodySmall)
                 }
                 if (is6T13) {
-                    Text("Для 6Т13-29 автоматический подбор подачи рассчитан по подтверждённым ступеням X/Y. Для подачи по Z этот результат использовать нельзя: точные ступени Z пока не внесены (известен только максимум 530 мм/мин).", color = CalculatorAccent, style = MaterialTheme.typography.bodySmall)
+                    Text("Ось подачи", color = CalculatorMuted)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("X/Y", "Z").forEach { axis ->
+                            FilterChip(selected = feedAxis == axis, onClick = { feedAxis = axis }, label = { Text(axis) })
+                        }
+                    }
+                    Text("Для Z известен только максимум 530 мм/мин; точные ступени не подтверждены. При выборе Z расчёт подачи блокируется.", color = CalculatorAccent, style = MaterialTheme.typography.bodySmall)
                 }
                 Text("ЧТО ОБРАБАТЫВАЕМ", color = CalculatorAccent, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                 Selector(
@@ -254,11 +260,18 @@ fun CalculatorScreen(padding: PaddingValues) {
                 shape = RoundedCornerShape(18.dp)
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("РЕКОМЕНДУЕМЫЙ СТАРТОВЫЙ РЕЖИМ", color = CalculatorGreen, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                    Text(
+                        if (isFu400R || is6T13) "ПРЕДВАРИТЕЛЬНЫЙ СТАРТОВЫЙ РЕЖИМ"
+                        else "РАСЧЁТНАЯ ОТПРАВНАЯ ТОЧКА — СТАНОК НЕ ПРОВЕРЕН",
+                        color = if (isFu400R || is6T13) CalculatorGreen else CalculatorAccent,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold
+                    )
                     ResultLine("Обороты шпинделя", "${selectedRpmStep?.formatMachineStep()} об/мин", true)
                     ResultLine("Минутная подача", "${result.feedMmMin.formatNumber()} мм/мин", true)
                     ResultLine("Скорость резания Vc", "${recommendedVc.formatNumber()} м/мин")
-                    ResultLine("Подача на зуб fz", "${recommendedFz.formatNumber()} мм/зуб")
+                    ResultLine("Подача на зуб fz (оценка)", "${recommendedFz.formatNumber()} мм/зуб")
+                    ResultLine("Охлаждение", coolant)
                     ResultLine("Количество зубьев", "${teeth} шт.")
                     ResultLine("Фактическая скорость резания", "${result.actualCuttingSpeedMMin.formatNumber()} м/мин")
                     ResultLine("Фактическая подача на зуб", "${(result.feedMmMin / ((selectedRpmStep ?: 1.0) * (teeth ?: 1))).formatNumber()} мм/зуб")
@@ -271,7 +284,10 @@ fun CalculatorScreen(padding: PaddingValues) {
                     }
                     Text(preset.sourceLabel, color = CalculatorMuted, style = MaterialTheme.typography.bodySmall)
                     Text(preset.note, color = CalculatorMuted, style = MaterialTheme.typography.bodySmall)
-                    Text("Поправка охлаждения применяется только к Vc. Она является ориентировочной настройкой приложения, а не универсальным правилом производителя; fz от переключателя СОЖ не меняется.", color = CalculatorMuted, style = MaterialTheme.typography.bodySmall)
+                    Text("Переключатель охлаждения не меняет численные режимы: универсальной поправки СОЖ для всех сочетаний материала и инструмента нет. Указанные Vc/fz — ориентировочные оценки, их нужно сверять с каталогом изготовителя фрезы.", color = CalculatorMuted, style = MaterialTheme.typography.bodySmall)
+                    if (!isFu400R && !is6T13) {
+                        Text("Для этого станка в приложении нет подтверждённых ступеней оборотов и подачи. Значения выше — расчётные цели, проверь их по паспорту станка.", color = CalculatorAccent, style = MaterialTheme.typography.bodySmall)
+                    }
                 }
             }
         } else {
