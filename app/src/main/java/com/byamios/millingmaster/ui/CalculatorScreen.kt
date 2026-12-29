@@ -54,7 +54,7 @@ private val CalculatorGreen = Color(0xFF74C0A8)
 
 private data class CuttingPreset(
     val vc: Double,
-    val fzAt16: Double,
+    val baseFz: Double,
     val sourceLabel: String,
     val note: String
 )
@@ -120,18 +120,20 @@ fun CalculatorScreen(padding: PaddingValues) {
     } else null
     val areaProduct = if (axialDepth != null && radialWidth != null) axialDepth * radialWidth else null
     val overhangRatio = if (overhang != null && diameterValue != null) overhang / diameterValue else null
+    // Tables 6.24 and 6.23 concern end milling; do not apply their factors
+    // to face, disk, cylindrical or angle cutters.
     val overhangCorrection = when {
-        overhangRatio == null -> 1.0
+        !isEndMill || overhangRatio == null -> 1.0
         overhangRatio <= 2.0 -> 1.0
         overhangRatio <= 3.0 -> 0.9
         overhangRatio <= 5.0 -> 0.8
         else -> null
     }
-    val operationCorrection = if (operationType == "Паз") 0.8 else 1.0
+    val operationCorrection = if (isEndMill && operationType == "Паз") 0.8 else 1.0
     // Base fz remains an approximate family-level starting value. The
     // correction coefficients below are taken from Kosovskiy, 2001, table 6.24.
     val recommendedVc = preset?.vc
-    val recommendedFz = preset?.fzAt16?.times(overhangCorrection ?: 1.0)?.times(operationCorrection)
+    val recommendedFz = preset?.baseFz?.times(overhangCorrection ?: 1.0)?.times(operationCorrection)
     val geometryInputIssue = when {
         (axialDepthText.isNotBlank() && (axialDepth == null || !axialDepth.isFinite() || axialDepth <= 0.0)) ->
             "Глубина ap должна быть положительным числом."
@@ -141,8 +143,8 @@ fun CalculatorScreen(padding: PaddingValues) {
             "Для справочной проверки введи и глубину ap, и ширину ae."
         (overhangText.isNotBlank() && (overhang == null || !overhang.isFinite() || overhang <= 0.0)) ->
             "Вылет L должен быть положительным числом."
-        overhangCorrection == null ->
-            "Отношение вылета L/D больше 5. Для такого вылета справочные поправки не заданы — автоматический подбор остановлен."
+        isEndMill && overhangCorrection == null ->
+            "Отношение вылета L/D больше 5. Для такого вылета справочные поправки по концевым фрезам не заданы — автоматический подбор остановлен."
         areaProduct != null && referenceMaxArea != null && areaProduct > referenceMaxArea *
             (if (overhangRatio != null && overhangRatio > 3.0) 0.75 else 1.0) *
             (if (operationType == "Паз") 0.5 else 1.0) ->
@@ -197,7 +199,8 @@ fun CalculatorScreen(padding: PaddingValues) {
     val machineLimited = rawResult != null && result != null &&
         (rawResult.rpmExact > (selectedRpmStep ?: 0.0) || (feedAtSelectedRpm ?: 0.0) > (selectedFeedStep ?: 0.0))
     val belowMachineMinimum = (isFu400R || is6T13) && rawResult != null &&
-        (selectedRpmStep == null || (selectedFeedStep == null && !(is6T13 && feedAxis == "Z")))
+        geometryInputIssue == null && operationType != "Вертикальное врезание" &&
+        (selectedRpmStep == null || (selectedFeedStep == null && !(is6T13 && feedAxis == "Z")) )
     val calculationIssue = when {
         machine == null -> "Добавь станок в каталоге «Станки»."
         geometryInputIssue != null -> geometryInputIssue
@@ -284,7 +287,7 @@ fun CalculatorScreen(padding: PaddingValues) {
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
                 )
                 Text("Операция", color = CalculatorMuted)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     listOf("Плоскость / уступ / контур", "Паз", "Вертикальное врезание").forEach { operation ->
                         FilterChip(
                             selected = operationType == operation,
