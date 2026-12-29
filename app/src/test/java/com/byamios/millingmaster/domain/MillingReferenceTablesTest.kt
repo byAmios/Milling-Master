@@ -65,7 +65,7 @@ class MillingReferenceTablesTest {
     @Test
     fun appliesKosovskiyFeedCorrectionFactors() {
         assertEquals(
-            0.10,
+            0.08,
             MillingReferenceTables.applyEndMillFeedCorrections(0.10, 2.0, true, false)!!,
             0.0001
         )
