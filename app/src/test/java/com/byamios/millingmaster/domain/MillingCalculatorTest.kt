@@ -38,7 +38,7 @@ class MillingCalculatorTest {
         val valid = MillingInput(16.0, 5, 28.0, 0.03, 1.0, 16.0)
         assertNull(MillingCalculator.calculate(valid.copy(diameterMm = 0.0)))
         assertNull(MillingCalculator.calculate(valid.copy(diameterMm = Double.POSITIVE_INFINITY)))
-        assertNull(MillingCalculator.calculate(valid.copy(teeth = 0)))
+        assertNull(MillingCalculator.calculate(valid.copy(effectiveTeeth = 0)))
         assertNull(MillingCalculator.calculate(valid.copy(cuttingSpeedMMin = Double.NaN)))
         assertNull(MillingCalculator.calculate(valid.copy(feedPerToothMm = -0.01)))
     }
