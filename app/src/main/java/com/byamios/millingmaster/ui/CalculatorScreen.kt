@@ -114,10 +114,13 @@ fun CalculatorScreen(padding: PaddingValues) {
     val radialWidth = radialWidthText.replace(',', '.').toDoubleOrNull()
     val overhang = overhangText.replace(',', '.').toDoubleOrNull()
     val isEndMill = tool?.toolType?.contains("концев", ignoreCase = true) == true
+    val isSolidEndMill = isEndMill &&
+        tool?.toolType?.contains("корпус", ignoreCase = true) != true &&
+        tool?.toolType?.contains("пластин", ignoreCase = true) != true
     val isHssTool = isHssCutterMaterial(tool)
     val isCarbideTool = isCarbideCutterMaterial(tool)
     val workMaterialText = "${material?.name.orEmpty()} ${material?.grade.orEmpty()} ${material?.groupName.orEmpty()}".lowercase()
-    val referenceMaxArea = if (isEndMill && (isHssTool || isCarbideTool) && diameterValue != null) {
+    val referenceMaxArea = if (isSolidEndMill && (isHssTool || isCarbideTool) && diameterValue != null) {
         endMillReferenceMaxArea(diameterValue, workMaterialText, isHssTool, isCarbideTool)
     } else null
     val areaProduct = if (axialDepth != null && radialWidth != null) axialDepth * radialWidth else null
@@ -125,22 +128,22 @@ fun CalculatorScreen(padding: PaddingValues) {
     // Tables 6.24 and 6.23 concern end milling; do not apply their factors
     // to face, disk, cylindrical or angle cutters.
     val overhangCorrection = when {
-        !isEndMill || overhangRatio == null -> 1.0
+        !isSolidEndMill || overhangRatio == null -> 1.0
         overhangRatio <= 2.0 -> 1.0
         overhangRatio <= 3.0 -> 0.9
         overhangRatio <= 5.0 -> 0.8
         else -> null
     }
-    val operationCorrection = if (isEndMill && operationType == "Паз") 0.8 else 1.0
-    val fineToothCorrection = if (isEndMill && toothConstruction == "Мелкие") 0.7 else 1.0
+    val operationCorrection = if (isSolidEndMill && operationType == "Паз") 0.8 else 1.0
+    val fineToothCorrection = if (isSolidEndMill && toothConstruction == "Мелкие") 0.7 else 1.0
     // Table 6.23 reduces the allowable ap*ae by 25% for long cutters in
     // conventional milling. When direction is unknown, apply this conservatively.
     val longOverhangLimitCorrection = if (
-        isEndMill && overhangRatio != null && overhangRatio > 3.0 && millingDirection != "Попутное"
+        isSolidEndMill && overhangRatio != null && overhangRatio > 3.0 && millingDirection != "Попутное"
     ) 0.75 else 1.0
     // Exact feed lookup is currently available only for HSS end mills on
     // aluminium alloys (Kosovskiy, 2001, table 6.26).
-    val aluminiumHssReferenceApplicable = isEndMill && isHssTool &&
+    val aluminiumHssReferenceApplicable = isSolidEndMill && isHssTool &&
         workMaterialText.contains("алю") && axialDepth != null && radialWidth != null &&
         diameterValue != null
     val referenceFz = if (aluminiumHssReferenceApplicable) {
@@ -167,11 +170,11 @@ fun CalculatorScreen(padding: PaddingValues) {
             "Для справочной проверки введи и глубину ap, и ширину ae."
         (overhangText.isNotBlank() && (overhang == null || !overhang.isFinite() || overhang <= 0.0)) ->
             "Вылет L должен быть положительным числом."
-        isEndMill && overhangCorrection == null ->
+        isSolidEndMill && overhangCorrection == null ->
             "Отношение вылета L/D больше 5. Для такого вылета справочные поправки по концевым фрезам не заданы — автоматический подбор остановлен."
         areaProduct != null && referenceMaxArea != null && areaProduct > referenceMaxArea *
             longOverhangLimitCorrection *
-            (if (isEndMill && operationType == "Паз") 0.5 else 1.0) ->
+            (if (isSolidEndMill && operationType == "Паз") 0.5 else 1.0) ->
             "Произведение ap×ae превышает предел таблицы 6.23 для выбранного диаметра и материала фрезы. Раздели обработку на несколько проходов."
         else -> null
     }
@@ -202,7 +205,10 @@ fun CalculatorScreen(padding: PaddingValues) {
     val feedAtSelectedRpm = if (selectedRpmStep != null && effectiveTeeth != null && recommendedFz != null) {
         selectedRpmStep * effectiveTeeth * recommendedFz
     } else null
-    val selectedFeedStep = if ((is6T13 && feedAxis == "Z") || operationType == "Вертикальное врезание" || geometryInputIssue != null || referenceFzIssue != null) {
+    val selectedFeedStep = if ((is6T13 && feedAxis == "Z") ||
+        (isEndMill && operationType == "Вертикальное врезание") ||
+        geometryInputIssue != null || referenceFzIssue != null
+    ) {
         null
     } else {
         feedAtSelectedRpm?.let { feed ->
@@ -223,13 +229,13 @@ fun CalculatorScreen(padding: PaddingValues) {
     val machineLimited = rawResult != null && result != null &&
         (rawResult.rpmExact > (selectedRpmStep ?: 0.0) || (feedAtSelectedRpm ?: 0.0) > (selectedFeedStep ?: 0.0))
     val belowMachineMinimum = (isFu400R || is6T13) && rawResult != null &&
-        geometryInputIssue == null && operationType != "Вертикальное врезание" &&
+        geometryInputIssue == null && !(isEndMill && operationType == "Вертикальное врезание") &&
         (selectedRpmStep == null || (selectedFeedStep == null && !(is6T13 && feedAxis == "Z")) )
     val calculationIssue = when {
         machine == null -> "Добавь станок в каталоге «Станки»."
         geometryInputIssue != null -> geometryInputIssue
         referenceFzIssue != null -> referenceFzIssue
-        operationType == "Вертикальное врезание" -> "Для вертикального врезания нужна отдельная табличная подача SBP из таблицы 6.27. Пока этот режим не выдаётся как обычная рабочая подача."
+        isEndMill && operationType == "Вертикальное врезание" -> "Для вертикального врезания нужна отдельная табличная подача SBP из таблицы 6.27. Пока этот режим не выдаётся как обычная рабочая подача."
         is6T13 && feedAxis == "Z" -> "Для оси Z 6Т13-29 известен максимум 530 мм/мин, но точные ступени не подтверждены. Автоматический подбор для Z отключён."
         material == null -> "Добавь материал заготовки в каталоге «Материалы»."
         tool == null -> "Добавь фрезу в каталоге «Инструмент»."
@@ -297,6 +303,12 @@ fun CalculatorScreen(padding: PaddingValues) {
                         diameterInputToolId = it.id
                         teethInput = null
                         teethInputToolId = it.id
+                        operationType = "Плоскость / уступ / контур"
+                        axialDepthText = ""
+                        radialWidthText = ""
+                        overhangText = ""
+                        millingDirection = "Не задано"
+                        toothConstruction = "Не указано"
                     }
                 )
                 OutlinedTextField(
