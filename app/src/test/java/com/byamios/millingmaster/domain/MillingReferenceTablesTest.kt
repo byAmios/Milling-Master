@@ -103,6 +103,33 @@ class MillingReferenceTablesTest {
     }
 
     @Test
+    fun selectsCastIronFeedFromTable624ForBothToolFamilies() {
+        // The printed HSS and carbide matrices have matching numeric cells.
+        assertEquals(
+            0.12,
+            MillingReferenceTables.castIronEndMillFeedPerTooth(16.0, 5.0)!!,
+            0.0001
+        )
+        assertEquals(
+            0.06,
+            MillingReferenceTables.castIronEndMillFeedPerTooth(12.0, 35.0)!!,
+            0.0001
+        )
+        assertEquals(
+            0.12,
+            MillingReferenceTables.castIronEndMillFeedPerTooth(40.0, 50.0)!!,
+            0.0001
+        )
+        assertNull(MillingReferenceTables.castIronEndMillFeedPerTooth(8.0, 50.0))
+        assertEquals(
+            0.04,
+            MillingReferenceTables.castIronEndMillFeedPerTooth(10.0, 50.0)!!,
+            0.0001
+        )
+        assertNull(MillingReferenceTables.castIronEndMillFeedPerTooth(64.0, 10.0))
+    }
+
+    @Test
     fun returnsNullOutsideReferenceTableDomain() {
         assertNull(MillingReferenceTables.aluminiumHssEndMillFeedPerTooth(7.0, 10.0))
         assertNull(MillingReferenceTables.aluminiumHssEndMillFeedPerTooth(16.0, 4.0))
