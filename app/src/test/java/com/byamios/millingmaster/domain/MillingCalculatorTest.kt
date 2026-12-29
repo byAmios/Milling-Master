@@ -25,6 +25,15 @@ class MillingCalculatorTest {
     }
 
     @Test
+    fun rejectsInvalidCuttingDepthAndWidth() {
+        val valid = MillingInput(16.0, 5, 28.0, 0.03, 1.0, 16.0)
+        assertNull(MillingCalculator.calculate(valid.copy(axialDepthMm = 0.0)))
+        assertNull(MillingCalculator.calculate(valid.copy(axialDepthMm = Double.NaN)))
+        assertNull(MillingCalculator.calculate(valid.copy(radialWidthMm = 0.0)))
+        assertNull(MillingCalculator.calculate(valid.copy(radialWidthMm = Double.POSITIVE_INFINITY)))
+    }
+
+    @Test
     fun rejectsNonPositiveAndNonFiniteInputs() {
         val valid = MillingInput(16.0, 5, 28.0, 0.03, 1.0, 16.0)
         assertNull(MillingCalculator.calculate(valid.copy(diameterMm = 0.0)))
