@@ -46,31 +46,24 @@ class MillingReferenceTablesTest {
     }
 
     @Test
-    fun selectsCastIronFeedFromTable624() {
+    fun appliesKosovskiyFeedCorrectionFactors() {
         assertEquals(
-            0.12,
-            MillingReferenceTables.castIronEndMillFeedPerTooth(16.0, 5.0)!!,
+            0.10,
+            MillingReferenceTables.applyEndMillFeedCorrections(0.10, 2.0, true, false)!!,
             0.0001
         )
-        // Between ap*ae=30 and 40, choose the lower of adjacent values.
         assertEquals(
-            0.06,
-            MillingReferenceTables.castIronEndMillFeedPerTooth(12.0, 35.0)!!,
+            0.0504,
+            MillingReferenceTables.applyEndMillFeedCorrections(0.10, 4.0, false, true)!!,
             0.0001
         )
-        // D=40 also maps to the 36...63 mm column.
         assertEquals(
-            0.12,
-            MillingReferenceTables.castIronEndMillFeedPerTooth(40.0, 50.0)!!,
+            0.072,
+            MillingReferenceTables.applyEndMillFeedCorrections(0.10, 2.5, true, true)!!,
             0.0001
         )
-        // The D=8, ap*ae=50 cell is blank in table 6.24.
-        assertNull(MillingReferenceTables.castIronEndMillFeedPerTooth(8.0, 50.0))
-        assertEquals(
-            0.04,
-            MillingReferenceTables.castIronEndMillFeedPerTooth(10.0, 50.0)!!,
-            0.0001
-        )
+        assertNull(MillingReferenceTables.applyEndMillFeedCorrections(0.10, 5.01, true, false))
+        assertNull(MillingReferenceTables.applyEndMillFeedCorrections(0.10, Double.NaN, true, false))
     }
 
     @Test
