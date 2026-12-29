@@ -17,8 +17,11 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -143,7 +146,7 @@ fun CalculatorScreen(padding: PaddingValues) {
                 Text("СТАНОК", color = CalculatorAccent, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                 Selector(
                     label = "Станок",
-                    selected = machine?.name ?: "Нет станков",
+                    selected = machine?.name ?: "Список станков пуст",
                     options = machines.map { it to it.name },
                     onSelect = { selectedMachine = it }
                 )
@@ -153,13 +156,13 @@ fun CalculatorScreen(padding: PaddingValues) {
                 Text("ЧТО ОБРАБАТЫВАЕМ", color = CalculatorAccent, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                 Selector(
                     label = "Материал заготовки",
-                    selected = material?.let { listOf(it.name, it.grade).filter(String::isNotBlank).joinToString(" — ") } ?: "Нет материалов",
+                    selected = material?.let { listOf(it.name, it.grade).filter(String::isNotBlank).joinToString(" — ") } ?: "Список материалов пуст",
                     options = materials.map { it to listOf(it.name, it.grade).filter(String::isNotBlank).joinToString(" — ") },
                     onSelect = { selectedMaterial = it }
                 )
                 Selector(
                     label = "Фреза",
-                    selected = tool?.name ?: "Нет инструмента",
+                    selected = tool?.name ?: "Список инструмента пуст",
                     options = tools.map { it to it.name },
                     onSelect = { selectedTool = it }
                 )
@@ -284,6 +287,7 @@ private fun cuttingPreset(material: WorkMaterialEntity, tool: ToolEntity?): Cutt
     return if (hss && toolText.contains("диск")) base.copy(fzAt16 = base.fzAt16 * 0.85) else base
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun <T> Selector(
     label: String,
@@ -292,20 +296,37 @@ private fun <T> Selector(
     onSelect: (T) -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
-    Box {
+
+    ExposedDropdownMenuBox(
+        expanded = expanded && options.isNotEmpty(),
+        onExpandedChange = { expanded = if (options.isNotEmpty()) it else false }
+    ) {
         OutlinedTextField(
             value = selected,
             onValueChange = {},
-            modifier = Modifier.fillMaxWidth().clickable { expanded = true },
+            modifier = Modifier
+                .menuAnchor()
+                .fillMaxWidth(),
             label = { Text(label) },
             readOnly = true,
-            singleLine = true
+            singleLine = true,
+            enabled = options.isNotEmpty(),
+            trailingIcon = {
+                ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded && options.isNotEmpty())
+            }
         )
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        ExposedDropdownMenu(
+            expanded = expanded && options.isNotEmpty(),
+            onDismissRequest = { expanded = false }
+        ) {
             options.forEach { (value, title) ->
                 DropdownMenuItem(
                     text = { Text(title) },
-                    onClick = { onSelect(value); expanded = false }
+                    onClick = {
+                        onSelect(value)
+                        expanded = false
+                    },
+                    contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding
                 )
             }
         }
