@@ -240,7 +240,7 @@ private fun parseBackup(raw: String): BackupData {
             WorkMaterialEntity(id = o.getLong("id"), name = o.getString("name"), grade = o.optString("grade"), groupName = o.optString("groupName"), notes = o.optString("notes"))
         }
     }
-    require((machines + tools + materials).all { it.id > 0 }) { "В файле обнаружены некорректные идентификаторы" }
+    require(machines.all { it.id > 0 } && tools.all { it.id > 0 } && materials.all { it.id > 0 }) { "В файле обнаружены некорректные идентификаторы" }
     require(machines.all { it.name.isNotBlank() } && tools.all { it.name.isNotBlank() && it.toolType.isNotBlank() } && materials.all { it.name.isNotBlank() }) {
         "В файле есть записи без обязательного названия"
     }
