@@ -49,8 +49,8 @@ object MillingReferenceTables {
         ReferenceFeedRow(30.0, listOf(0.06, 0.09, 0.14, 0.21, 0.23, 0.27, 0.29)),
         ReferenceFeedRow(40.0, listOf(0.05, 0.08, 0.13, 0.17, 0.21, 0.23, 0.26)),
         ReferenceFeedRow(50.0, listOf(0.07, 0.07, 0.12, 0.14, 0.18, 0.21, 0.23)),
-        ReferenceFeedRow(65.0, listOf(null, null, 0.10, 0.13, 0.16, 0.18, 0.21)),
-        ReferenceFeedRow(80.0, listOf(0.03, 0.06, 0.09, 0.12, 0.14, 0.18, 0.19)),
+        ReferenceFeedRow(65.0, listOf(0.03, 0.06, 0.10, 0.13, 0.16, 0.18, 0.21)),
+        ReferenceFeedRow(80.0, listOf(null, null, 0.09, 0.12, 0.14, 0.18, 0.19)),
         ReferenceFeedRow(100.0, listOf(null, 0.05, 0.08, 0.10, 0.13, 0.14, 0.17)),
         ReferenceFeedRow(140.0, listOf(null, 0.04, 0.05, 0.09, 0.12, 0.13, 0.16)),
         ReferenceFeedRow(200.0, listOf(null, null, 0.04, 0.08, 0.10, 0.12, 0.13)),
@@ -142,8 +142,8 @@ object MillingReferenceTables {
             else -> return null
         }
         val toothFactor = if (coarseTeeth) 1.0 else 0.7
-        // Handbook correction table: plane/step/contour = 0.8, slot = 1.0.
-        val operationFactor = if (slotMilling) 1.0 else 0.8
+        // Handbook correction table: plane/step/contour = 1.0, slot = 0.8.
+        val operationFactor = if (slotMilling) 0.8 else 1.0
         val corrected = baseFeedPerTooth * overhangFactor * toothFactor * operationFactor
         // Kosovskiy states a minimum recommended Sz of 0.02 mm/tooth for
         // HSS end mills and 0.03 mm/tooth for carbide end mills. Callers
