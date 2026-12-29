@@ -4,7 +4,7 @@ package com.byamios.millingmaster.domain
  * Tabulated reference values copied from V. L. Kosovskiy,
  * "Справочник фрезеровщика", 4th ed., 2001, table 6.26.
  *
- * Includes end-mill tooth-feed tables 6.24 (cast iron) and 6.26
+ * Contains only the verified HSS end-mill feed matrix from table 6.26
  * (aluminium alloys), Kosovskiy, 4th ed., 2001.
  * Rows are the product ap*ae (mm²); diameter column 36 represents D=36..63 mm.
  */
