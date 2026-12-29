@@ -1,7 +1,6 @@
 package com.byamios.millingmaster.domain
 
 import kotlin.math.PI
-import kotlin.math.roundToInt
 
 /**
  * Pure milling calculations. Cutting data selection is intentionally separate:
@@ -18,7 +17,7 @@ data class MillingInput(
 
 data class MillingResult(
     val rpmExact: Double,
-    val rpm: Int,
+    val rpm: Double,
     val actualCuttingSpeedMMin: Double,
     val feedMmMin: Double,
     val theoreticalRemovalMm3Min: Double
@@ -35,7 +34,7 @@ object MillingCalculator {
 
         val rpmExact = 1000.0 * input.cuttingSpeedMMin / (PI * input.diameterMm)
         if (!rpmExact.isFinite() || rpmExact > Int.MAX_VALUE) return null
-        val rpm = rpmExact.roundToInt().coerceAtLeast(1)
+        val rpm = rpmExact
         val feed = rpm * input.teeth * input.feedPerToothMm
         val actualVc = PI * input.diameterMm * rpm / 1000.0
         val removal = input.radialWidthMm * input.axialDepthMm * feed
