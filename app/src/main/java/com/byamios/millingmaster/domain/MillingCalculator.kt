@@ -8,7 +8,7 @@ import kotlin.math.PI
  */
 data class MillingInput(
     val diameterMm: Double,
-    val teeth: Int,
+    val effectiveTeeth: Int,
     val cuttingSpeedMMin: Double,
     val feedPerToothMm: Double,
     val axialDepthMm: Double,
@@ -26,7 +26,7 @@ data class MillingResult(
 object MillingCalculator {
     fun calculate(input: MillingInput): MillingResult? {
         if (!input.diameterMm.isFinite() || input.diameterMm <= 0.0) return null
-        if (input.teeth <= 0) return null
+        if (input.effectiveTeeth <= 0) return null
         if (!input.cuttingSpeedMMin.isFinite() || input.cuttingSpeedMMin <= 0.0) return null
         if (!input.feedPerToothMm.isFinite() || input.feedPerToothMm <= 0.0) return null
         if (!input.axialDepthMm.isFinite() || input.axialDepthMm <= 0.0) return null
@@ -35,7 +35,7 @@ object MillingCalculator {
         val rpmExact = 1000.0 * input.cuttingSpeedMMin / (PI * input.diameterMm)
         if (!rpmExact.isFinite() || rpmExact <= 0.0) return null
         val rpm = rpmExact
-        val feed = rpm * input.teeth * input.feedPerToothMm
+        val feed = rpm * input.effectiveTeeth * input.feedPerToothMm
         val actualVc = PI * input.diameterMm * rpm / 1000.0
         val removal = input.radialWidthMm * input.axialDepthMm * feed
 
