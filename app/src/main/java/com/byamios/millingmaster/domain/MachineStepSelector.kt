@@ -29,6 +29,27 @@ object MachineStepSelector {
         800.0, 1000.0, 1250.0, 1600.0
     )
 
+    /** Normalize Latin/Cyrillic spelling and punctuation before identifying built-in machines. */
+    private fun normalizedMachineCode(vararg values: String?): String = values
+        .filterNotNull()
+        .joinToString(" ")
+        .uppercase()
+        .replace('Ф', 'F')
+        .replace('У', 'U')
+        .replace('Т', 'T')
+        .replace('Р', 'R')
+        .filter(Char::isLetterOrDigit)
+
+    fun isFu400R(name: String?, model: String? = null): Boolean {
+        val code = normalizedMachineCode(name, model)
+        return code.contains("FU400R") || code.contains("FU400")
+    }
+
+    fun is6T13_29(name: String?, model: String? = null): Boolean {
+        val code = normalizedMachineCode(name, model)
+        return code.contains("6T1329") || code.contains("6T13")
+    }
+
     fun select6T13Rpm(target: Double): Double? =
         selectAtOrBelow(target, machine6T13RpmSteps)
 
