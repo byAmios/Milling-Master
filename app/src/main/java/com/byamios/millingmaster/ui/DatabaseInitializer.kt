@@ -1,5 +1,6 @@
 package com.byamios.millingmaster.ui
 
+import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
@@ -17,6 +18,8 @@ fun DatabaseInitializer() {
     val database = remember(context) { MillingDatabaseProvider.get(context) }
 
     LaunchedEffect(database) {
+        val preferences = context.getSharedPreferences("milling_master", Context.MODE_PRIVATE)
+        if (!preferences.getBoolean("default_catalogs_initialized", false)) {
         val existingMachines = database.machineDao().observeAll().first()
         val fuMachine = existingMachines.firstOrNull {
             MachineStepSelector.isFu400R(it.name, it.model) ||
@@ -98,6 +101,9 @@ fun DatabaseInitializer() {
             if (existingTools.none { it.name.equals(defaultTool.name, ignoreCase = true) }) {
                 database.toolDao().insert(defaultTool)
             }
+        }
+            // Mark only after all seed/migration operations completed successfully.
+            preferences.edit().putBoolean("default_catalogs_initialized", true).apply()
         }
     }
 }
