@@ -14,13 +14,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Factory
-import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.MenuBook
@@ -65,7 +63,7 @@ class MainActivity : ComponentActivity() {
 
 private enum class Section(val title: String) {
     Home("Главная"), Machines("Станки"), Tools("Инструмент"),
-    Materials("Материалы"), Reference("Справочник"), History("История")
+    Materials("Материалы"), Reference("Справочник")
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -123,7 +121,7 @@ private fun MillingMasterApp() {
                 1 -> MachineCatalogScreen(padding)
                 2 -> ToolCatalogScreen(padding)
                 3 -> MaterialCatalogScreen(padding)
-                else -> SimpleListScreen(padding, "Разделы", listOf("Справочник режимов и источников", "История операций", "Резервное копирование", "Настройки"), "Справочные данные не являются готовым разрешением на запуск обработки.")
+                else -> SimpleListScreen(padding, "Разделы", listOf("Справочник и обозначения", "Резервное копирование", "Настройки"), "Справочные данные не являются готовым разрешением на запуск обработки.")
             }
         }
     }
@@ -160,7 +158,6 @@ private fun HomeScreen(padding: PaddingValues, navigate: (Int) -> Unit) {
                 ActionCard("Инструмент", "Добавить фрезу или головку", Icons.Default.Build) { navigate(2) }
                 ActionCard("Материалы", "Сталь, чугун и цветные металлы", Icons.Default.Layers) { navigate(3) }
                 ActionCard("Справочник", "Проверенные данные и источники", Icons.Default.MenuBook) { navigate(4) }
-                ActionCard("История", "Сохранённые операции и заметки", Icons.Default.History) { navigate(4) }
             }
         }
         item {
