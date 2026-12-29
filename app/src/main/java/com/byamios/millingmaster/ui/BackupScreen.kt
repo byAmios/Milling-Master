@@ -252,8 +252,7 @@ private fun parseBackup(raw: String): BackupData {
     require(tools.all { tool ->
         (tool.diameterMm == null || (tool.diameterMm.isFinite() && tool.diameterMm > 0.0)) &&
             (tool.cuttingEdges == null || tool.cuttingEdges > 0) &&
-            (tool.insertCount == null || tool.insertCount > 0) &&
-            !(tool.cuttingEdges != null && tool.insertCount != null)
-    }) { "В файле есть инструмент с некорректным диаметром или количеством зубьев/пластин" }
+            (tool.insertCount == null || tool.insertCount > 0)
+    }) { "В файле есть инструмент с некорректным диаметром, эффективным числом зубьев или количеством пластин" }
     return BackupData(machines, tools, materials)
 }
