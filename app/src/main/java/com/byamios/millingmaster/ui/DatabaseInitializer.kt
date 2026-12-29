@@ -68,8 +68,8 @@ fun DatabaseInitializer() {
         val defaultTools = listOf(
             ToolEntity(name = "Концевая фреза Р6М5", toolType = "Концевая фреза", toolMaterial = "Р6М5", cuttingEdges = 5),
             ToolEntity(name = "Дисковая фреза Р6М5", toolType = "Дисковая фреза", toolMaterial = "Р6М5"),
-            ToolEntity(name = "Торцевая головка Ø200", toolType = "Торцевая головка", diameterMm = 200.0, insertCount = 12),
-            ToolEntity(name = "Торцевая головка Ø100", toolType = "Торцевая головка", diameterMm = 100.0, insertCount = 8, notes = "Количество пластин требует подтверждения")
+            ToolEntity(name = "Торцевая головка Ø200", toolType = "Торцевая головка", diameterMm = 200.0, notes = "Укажи фактическое количество пластин по корпусу"),
+            ToolEntity(name = "Торцевая головка Ø100", toolType = "Торцевая головка", diameterMm = 100.0, notes = "Укажи фактическое количество пластин по корпусу")
         )
         defaultTools.forEach { defaultTool ->
             if (existingTools.none { it.name.equals(defaultTool.name, ignoreCase = true) }) {
