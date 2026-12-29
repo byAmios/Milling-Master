@@ -238,7 +238,7 @@ fun CalculatorScreen(padding: PaddingValues) {
         else -> null
     }
 
-    val hardGeometryIssue = when {
+    val hardGeometryIssue = if (manualMode) null else when {
         isSolidEndMill && overhangCorrection == null ->
             "Отношение вылета L/D больше 5. Для такого вылета поправки справочника не заданы — расчёт остановлен."
         areaProduct != null && referenceMaxArea != null &&
@@ -511,7 +511,7 @@ fun CalculatorScreen(padding: PaddingValues) {
                         },
                         label = { Text(if (manualMode) "Ручной ввод Vc и fz" else "Ввести паспортные Vc/fz") }
                     )
-                    if (!manualMode) {
+                    if (!manualMode && isSolidEndMill) {
                         FilterChip(
                             selected = allowEstimatedProfiles,
                             onClick = {
