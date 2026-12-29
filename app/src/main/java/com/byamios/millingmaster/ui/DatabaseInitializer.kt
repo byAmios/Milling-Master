@@ -92,7 +92,12 @@ fun DatabaseInitializer() {
             }
         }
         val defaultTools = listOf(
-            ToolEntity(name = "Концевая фреза Р6М5", toolType = "Концевая фреза", toolMaterial = "Р6М5", cuttingEdges = 5),
+            ToolEntity(
+                name = "Концевая фреза Р6М5",
+                toolType = "Концевая фреза",
+                toolMaterial = "Р6М5",
+                notes = "Шаблон. Внеси фактический диаметр, число зубьев Zc и хвостовик по маркировке фрезы."
+            ),
             ToolEntity(name = "Дисковая фреза Р6М5", toolType = "Дисковая фреза", toolMaterial = "Р6М5"),
             ToolEntity(name = "Торцевая головка Ø200", toolType = "Торцевая головка", diameterMm = 200.0, notes = "Укажи фактическое количество пластин по корпусу"),
             ToolEntity(name = "Торцевая головка Ø100", toolType = "Торцевая головка", diameterMm = 100.0, notes = "Укажи фактическое количество пластин по корпусу")
@@ -240,8 +245,12 @@ fun DatabaseInitializer() {
                     notes = "Внеси модель корпуса, ширину резания, эффективный диаметр, число пластин и Zc по каталогу изготовителя."
                 )
             )
+            // Re-read after the cleanup above. The original snapshot is stale:
+            // a legacy placeholder may have just been deleted, and the matching
+            // replacement template must then be inserted.
+            val toolsAfterCleanup = database.toolDao().observeAll().first()
             templates.forEach { template ->
-                if (currentTools.none { it.name.equals(template.name, ignoreCase = true) }) {
+                if (toolsAfterCleanup.none { it.name.equals(template.name, ignoreCase = true) }) {
                     database.toolDao().insert(template)
                 }
             }
