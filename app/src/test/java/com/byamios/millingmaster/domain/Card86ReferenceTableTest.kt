@@ -42,7 +42,7 @@ class Card86ReferenceTableTest {
                 widthMm = 5.0,
                 depthMm = 6.0,
                 feedPerToothMm = 0.06,
-                workpieceGrade = "Бр.АЖН10-10-4-4",
+                workpieceGrade = "Бр.АЖН10-4-4",
                 toolGrade = "Р6М3",
                 toolLifeMinutes = 45,
                 surfaceHasCrust = true,
@@ -62,12 +62,33 @@ class Card86ReferenceTableTest {
     }
 
     @Test
+    fun acceptsTheExactBronzeGradePrintedInCard86() {
+        assertEquals(0.80, Card86ReferenceTable.materialFactor("Бр.АЖН10-4-4")!!, 0.0)
+    }
+
+    @Test
     fun rejectsPureCopperUnknownAlloysAndUnsupportedToolGrades() {
         assertNull(Card86ReferenceTable.materialFactor("Медь"))
         assertNull(Card86ReferenceTable.materialFactor("М0"))
         assertNull(Card86ReferenceTable.materialFactor("Л63"))
         assertNull(Card86ReferenceTable.toolGradeFactor("Р6М5К5"))
         assertNull(Card86ReferenceTable.toolGradeFactor("ВК8"))
+    }
+
+    @Test
+    fun appliesTheMaximumWidthCorrectionForVeryNarrowEngagement() {
+        val result = Card86ReferenceTable.calculate(
+            Card86Input(
+                diameterMm = 16.0,
+                effectiveTeeth = 3,
+                widthMm = 1.0,
+                depthMm = 6.0,
+                feedPerToothMm = 0.06,
+                workpieceGrade = "Бр.ОС 10-10",
+                toolGrade = "Р6М5"
+            )
+        )!!
+        assertEquals(1.20, result.widthFactor, 0.0)
     }
 
     @Test
@@ -99,7 +120,8 @@ class Card86ReferenceTableTest {
             toolGrade = "Р6М5"
         )
         assertNull(Card86ReferenceTable.calculate(base.copy(widthMm = 10.1)))
-        assertNull(Card86ReferenceTable.calculate(base.copy(depthMm = 6.1)))
+        val nextDepthRow = Card86ReferenceTable.calculate(base.copy(depthMm = 6.1))!!
+        assertEquals(15, nextDepthRow.position)
         assertNull(Card86ReferenceTable.calculate(base.copy(feedPerToothMm = 0.16)))
         assertNull(Card86ReferenceTable.calculate(base.copy(toolLifeMinutes = 75)))
     }
