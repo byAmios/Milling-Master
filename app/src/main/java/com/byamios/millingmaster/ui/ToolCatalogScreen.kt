@@ -70,8 +70,8 @@ fun ToolCatalogScreen(padding: PaddingValues) {
                         val details = buildList {
                             if (tool.toolMaterial.isNotBlank()) add("Материал инструмента: ${tool.toolMaterial}")
                             tool.diameterMm?.let { add("Диаметр: ${it} мм") }
-                            tool.cuttingEdges?.let { add("Зубьев: $it") }
-                            tool.insertCount?.let { add("Пластин: $it") }
+                            tool.cuttingEdges?.let { add("Эффективное число зубьев Zc: $it") }
+                            tool.insertCount?.let { add("Физическое число пластин: $it") }
                             if (tool.insertGrade.isNotBlank()) add("Марка пластин: ${tool.insertGrade}")
                         }
                         if (details.isNotEmpty()) {
