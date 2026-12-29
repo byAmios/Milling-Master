@@ -33,6 +33,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -63,17 +64,17 @@ fun CalculatorScreen(padding: PaddingValues) {
     val materials by database.workMaterialDao().observeAll().collectAsState(initial = emptyList())
     val machines by database.machineDao().observeAll().collectAsState(initial = emptyList())
 
-    var selectedMachine by remember { mutableStateOf<MachineEntity?>(null) }
-    var selectedMaterial by remember { mutableStateOf<WorkMaterialEntity?>(null) }
-    var selectedCutterMaterial by remember { mutableStateOf("Р6М5") }
-    var diameterText by remember { mutableStateOf("") }
-    var teethText by remember { mutableStateOf("") }
+    var selectedMachineId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var selectedMaterialId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var selectedCutterMaterial by rememberSaveable { mutableStateOf("Р6М5") }
+    var diameterText by rememberSaveable { mutableStateOf("") }
+    var teethText by rememberSaveable { mutableStateOf("") }
 
-    val machine = selectedMachine?.let { chosen -> machines.firstOrNull { it.id == chosen.id } }
+    val machine = selectedMachineId?.let { id -> machines.firstOrNull { it.id == id } }
         ?: machines.firstOrNull { MachineStepSelector.isFu400R(it.name, it.model) }
         ?: machines.firstOrNull()
 
-    val material = selectedMaterial?.let { chosen -> materials.firstOrNull { it.id == chosen.id } }
+    val material = selectedMaterialId?.let { id -> materials.firstOrNull { it.id == id } }
         ?: materials.firstOrNull { it.name.contains("медь", true) }
         ?: materials.firstOrNull()
 
@@ -180,7 +181,7 @@ fun CalculatorScreen(padding: PaddingValues) {
                     label = "Станок",
                     selected = machine?.name ?: "Список станков пуст",
                     options = machines.map { it to it.name },
-                    onSelect = { selectedMachine = it }
+                    onSelect = { selectedMachineId = it.id }
                 )
                 Selector(
                     label = "Материал заготовки",
@@ -190,7 +191,7 @@ fun CalculatorScreen(padding: PaddingValues) {
                     options = materials.map {
                         it to listOf(it.name, it.grade).filter(String::isNotBlank).joinToString(" — ")
                     },
-                    onSelect = { selectedMaterial = it }
+                    onSelect = { selectedMaterialId = it.id }
                 )
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
