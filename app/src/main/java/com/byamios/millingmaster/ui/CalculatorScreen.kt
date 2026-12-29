@@ -372,7 +372,6 @@ fun CalculatorScreen(padding: PaddingValues) {
         selectedRpmStep * effectiveTeeth * recommendedFz
     } else null
     val selectedFeedStep = if ((is6T13 && feedAxis == "Z") ||
-        (isEndMill && operationType == "Вертикальное врезание") ||
         (isEndMill && operationType == "Вертикальное врезание" && !manualMode) ||
         geometryInputIssue != null || (referenceFzIssue != null && !allowEstimatedProfiles && !manualMode && !table628Mode)
     ) {
@@ -396,7 +395,8 @@ fun CalculatorScreen(padding: PaddingValues) {
     val machineLimited = rawResult != null && result != null &&
         (rawResult.rpmExact > (selectedRpmStep ?: 0.0) || (feedAtSelectedRpm ?: 0.0) > (selectedFeedStep ?: 0.0))
     val belowMachineMinimum = (isFu400R || is6T13) && rawResult != null &&
-        geometryInputIssue == null && !(isEndMill && operationType == "Вертикальное врезание") &&
+        geometryInputIssue == null &&
+        !(isEndMill && operationType == "Вертикальное врезание" && !manualMode) &&
         (selectedRpmStep == null || (selectedFeedStep == null && !(is6T13 && feedAxis == "Z")) )
     val calculationIssue = when {
         machine == null -> "Добавь станок в каталоге «Станки»."
@@ -740,6 +740,16 @@ fun CalculatorScreen(padding: PaddingValues) {
                         FilterChip(selected = coolant == item, onClick = { coolant = item }, label = { Text(item) })
                     }
                 }
+                Text(
+                    when {
+                        table628Mode -> "Таблица 6.28 рассчитывается только при выборе СОЖ."
+                        allowEstimatedProfiles -> "В предварительном режиме коэффициент СОЖ пока не подключён: переключатель не меняет Vc и fz."
+                        manualMode -> "В ручном режиме СОЖ не корректирует введённые Vc/fz. Учитывай условия из паспорта инструмента."
+                        else -> "Охлаждение влияет на расчёт только там, где для выбранной справочной таблицы подключён отдельный коэффициент."
+                    },
+                    color = CalculatorMuted,
+                    style = MaterialTheme.typography.bodySmall
+                )
             }
         }
 
