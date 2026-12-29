@@ -8,6 +8,16 @@ package com.byamios.millingmaster.domain
  * HSS and carbide) and 6.26 (aluminium alloys, HSS), Kosovskiy, 4th ed., 2001.
  * Rows are the product ap*ae (mm²); diameter column 36 represents D=36..63 mm.
  */
+enum class EndMillWorkpieceFamily {
+    STRUCTURAL_STEEL_OR_CAST_IRON,
+    ALUMINIUM_ALLOY
+}
+
+enum class EndMillSubstrate {
+    HSS,
+    CARBIDE
+}
+
 object MillingReferenceTables {
     private data class ReferenceFeedRow(
         val areaProductMm2: Double,
@@ -59,6 +69,35 @@ object MillingReferenceTables {
         ReferenceFeedRow(600.0, listOf(null, null, null, null, null, 0.05, 0.08)),
         ReferenceFeedRow(1000.0, listOf(null, null, null, null, null, null, 0.04))
     )
+
+    /**
+     * Kosovskiy, 2001, table 6.23: maximum permissible ap*ae, mm².
+     * "Structural steels and cast irons" share columns but are distinct
+     * from the aluminium-alloy column. The table has no aluminium/carbide
+     * column. D=36 is the printed 36...63 mm band.
+     */
+    fun maximumEndMillAreaProduct(
+        diameterMm: Double,
+        workpieceFamily: EndMillWorkpieceFamily,
+        substrate: EndMillSubstrate
+    ): Double? {
+        val diameters = listOf(8.0, 12.0, 16.0, 20.0, 25.0, 32.0, 36.0)
+        if (!diameterMm.isFinite() || diameterMm < 8.0 || diameterMm > 63.0) return null
+        val index = diameters.indexOfLast { it <= diameterMm }
+        if (index < 0) return null
+
+        val values = when (workpieceFamily) {
+            EndMillWorkpieceFamily.STRUCTURAL_STEEL_OR_CAST_IRON -> when (substrate) {
+                EndMillSubstrate.HSS -> listOf(65.0, 100.0, 140.0, 200.0, 300.0, 400.0, 600.0)
+                EndMillSubstrate.CARBIDE -> listOf(null, 65.0, 100.0, 140.0, 200.0, 300.0, 400.0)
+            }
+            EndMillWorkpieceFamily.ALUМINIUM_ALLOY -> when (substrate) {
+                EndMillSubstrate.HSS -> listOf(100.0, 140.0, 200.0, 300.0, 400.0, 600.0, 1000.0)
+                EndMillSubstrate.CARBIDE -> return null
+            }
+        }
+        return values[index]
+    }
 
     /**
      * Conservative bounded lookup shared by the handbook feed tables.
