@@ -233,7 +233,12 @@ fun CalculatorScreen(padding: PaddingValues) {
                         }
                     }
                     Text(
-                        "Фактическая Vc: ${result.actualCuttingSpeedMMin.formatNumber()} м/мин  •  fz: ${(result.feedMmMin / (selectedRpm * teeth!!)).formatNumber()} мм/зуб",
+                        "Базовый усреднённый профиль: Vc ${preset.cuttingSpeedMMin.formatNumber()} м/мин  •  fz ${preset.feedPerToothMm.formatPerTooth()} мм/зуб",
+                        color = CalculatorMuted,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Text(
+                        "Фактически на ступенях станка: Vc ${result.actualCuttingSpeedMMin.formatNumber()} м/мин  •  fz ${(result.feedMmMin / (selectedRpm * teeth!!)).formatPerTooth()} мм/зуб",
                         color = CalculatorMuted,
                         style = MaterialTheme.typography.bodySmall
                     )
@@ -276,6 +281,8 @@ fun CalculatorScreen(padding: PaddingValues) {
 }
 
 private fun Double.formatNumber(): String = String.format(Locale("ru", "RU"), "%.2f", this)
+
+private fun Double.formatPerTooth(): String = String.format(Locale("ru", "RU"), "%.3f", this)
 
 private fun Double.formatMachineStep(): String = if (this % 1.0 == 0.0) {
     this.toInt().toString()
