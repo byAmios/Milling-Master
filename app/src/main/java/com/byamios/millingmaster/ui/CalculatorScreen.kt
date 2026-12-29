@@ -81,6 +81,8 @@ fun CalculatorScreen(padding: PaddingValues) {
     var axialDepthText by remember { mutableStateOf("") }
     var radialWidthText by remember { mutableStateOf("") }
     var overhangText by remember { mutableStateOf("") }
+    var millingDirection by remember { mutableStateOf("Не задано") }
+    var toothConstruction by remember { mutableStateOf("Не указано") }
 
     // Resolve selected records against the live database lists: a deleted item
     // must not remain silently usable through stale Compose state.
@@ -111,8 +113,7 @@ fun CalculatorScreen(padding: PaddingValues) {
     val axialDepth = axialDepthText.replace(',', '.').toDoubleOrNull()
     val radialWidth = radialWidthText.replace(',', '.').toDoubleOrNull()
     val overhang = overhangText.replace(',', '.').toDoubleOrNull()
-    val isEndMill = tool?.toolType?.contains("концев", ignoreCase = true) == true ||
-        tool?.toolType?.contains("шпоноч", ignoreCase = true) == true
+    val isEndMill = tool?.toolType?.contains("концев", ignoreCase = true) == true
     val isHssTool = isHssCutterMaterial(tool)
     val isCarbideTool = isCarbideCutterMaterial(tool)
     val workMaterialText = "${material?.name.orEmpty()} ${material?.grade.orEmpty()} ${material?.groupName.orEmpty()}".lowercase()
@@ -131,6 +132,12 @@ fun CalculatorScreen(padding: PaddingValues) {
         else -> null
     }
     val operationCorrection = if (isEndMill && operationType == "Паз") 0.8 else 1.0
+    val fineToothCorrection = if (isEndMill && toothConstruction == "Мелкие") 0.7 else 1.0
+    // Table 6.23 reduces the allowable ap*ae by 25% for long cutters in
+    // conventional milling. When direction is unknown, apply this conservatively.
+    val longOverhangLimitCorrection = if (
+        isEndMill && overhangRatio != null && overhangRatio > 3.0 && millingDirection != "Попутное"
+    ) 0.75 else 1.0
     // Exact feed lookup is currently available only for HSS end mills on
     // aluminium alloys (Kosovskiy, 2001, table 6.26).
     val aluminiumHssReferenceApplicable = isEndMill && isHssTool &&
@@ -149,7 +156,8 @@ fun CalculatorScreen(padding: PaddingValues) {
     // Other tool/material combinations still use an explicitly approximate base fz.
     val recommendedVc = preset?.vc
     val baseFz = if (aluminiumHssReferenceApplicable) referenceFz else preset?.baseFz
-    val recommendedFz = baseFz?.times(overhangCorrection ?: 1.0)?.times(operationCorrection)
+    val recommendedFz = baseFz?.times(overhangCorrection ?: 1.0)
+        ?.times(operationCorrection)?.times(fineToothCorrection)
     val geometryInputIssue = when {
         (axialDepthText.isNotBlank() && (axialDepth == null || !axialDepth.isFinite() || axialDepth <= 0.0)) ->
             "Глубина ap должна быть положительным числом."
@@ -162,8 +170,8 @@ fun CalculatorScreen(padding: PaddingValues) {
         isEndMill && overhangCorrection == null ->
             "Отношение вылета L/D больше 5. Для такого вылета справочные поправки по концевым фрезам не заданы — автоматический подбор остановлен."
         areaProduct != null && referenceMaxArea != null && areaProduct > referenceMaxArea *
-            (if (overhangRatio != null && overhangRatio > 3.0) 0.75 else 1.0) *
-            (if (operationType == "Паз") 0.5 else 1.0) ->
+            longOverhangLimitCorrection *
+            (if (isEndMill && operationType == "Паз") 0.5 else 1.0) ->
             "Произведение ap×ae превышает предел таблицы 6.23 для выбранного диаметра и материала фрезы. Раздели обработку на несколько проходов."
         else -> null
     }
@@ -303,43 +311,65 @@ fun CalculatorScreen(padding: PaddingValues) {
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
                 )
-                Text("Операция", color = CalculatorMuted)
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    listOf("Плоскость / уступ / контур", "Паз", "Вертикальное врезание").forEach { operation ->
-                        FilterChip(
-                            selected = operationType == operation,
-                            onClick = { operationType = operation },
-                            label = { Text(operation) }
-                        )
+                if (isEndMill) {
+                    Text("Операция", color = CalculatorMuted)
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        listOf("Плоскость / уступ / контур", "Паз", "Вертикальное врезание").forEach { operation ->
+                            FilterChip(
+                                selected = operationType == operation,
+                                onClick = { operationType = operation },
+                                label = { Text(operation) }
+                            )
+                        }
                     }
+                    Text("Направление фрезерования", color = CalculatorMuted)
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        listOf("Не задано", "Попутное", "Встречное").forEach { direction ->
+                            FilterChip(
+                                selected = millingDirection == direction,
+                                onClick = { millingDirection = direction },
+                                label = { Text(direction) }
+                            )
+                        }
+                    }
+                    Text("Конструкция зубьев", color = CalculatorMuted)
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        listOf("Не указано", "Крупные", "Мелкие").forEach { construction ->
+                            FilterChip(
+                                selected = toothConstruction == construction,
+                                onClick = { toothConstruction = construction },
+                                label = { Text(construction) }
+                            )
+                        }
+                    }
+                    OutlinedTextField(
+                        value = axialDepthText,
+                        onValueChange = { axialDepthText = it.filter { ch -> ch.isDigit() || ch == ',' || ch == '.' } },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Глубина резания ap, мм") },
+                        supportingText = { Text("Нужна для проверки предельного произведения ap×ae и выбора табличной подачи.") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                    )
+                    OutlinedTextField(
+                        value = radialWidthText,
+                        onValueChange = { radialWidthText = it.filter { ch -> ch.isDigit() || ch == ',' || ch == '.' } },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Ширина резания ae, мм") },
+                        supportingText = { Text("Для паза укажи фактическую ширину зацепления.") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                    )
+                    OutlinedTextField(
+                        value = overhangText,
+                        onValueChange = { overhangText = it.filter { ch -> ch.isDigit() || ch == ',' || ch == '.' } },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Вылет фрезы L от держателя, мм") },
+                        supportingText = { Text("По отношению L/D справочник задаёт поправку подачи на зуб.") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                    )
                 }
-                OutlinedTextField(
-                    value = axialDepthText,
-                    onValueChange = { axialDepthText = it.filter { ch -> ch.isDigit() || ch == ',' || ch == '.' } },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Глубина резания ap, мм") },
-                    supportingText = { Text("Необязательно, но нужно для проверки предельного произведения ap×ae по справочнику.") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
-                )
-                OutlinedTextField(
-                    value = radialWidthText,
-                    onValueChange = { radialWidthText = it.filter { ch -> ch.isDigit() || ch == ',' || ch == '.' } },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Ширина резания ae, мм") },
-                    supportingText = { Text("Для паза обычно соответствует ширине паза/зацепления; ориентируйся на фактическую схему.") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
-                )
-                OutlinedTextField(
-                    value = overhangText,
-                    onValueChange = { overhangText = it.filter { ch -> ch.isDigit() || ch == ',' || ch == '.' } },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Вылет фрезы L от держателя, мм") },
-                    supportingText = { Text("По отношению L/D справочник задаёт поправку подачи на зуб.") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
-                )
                 OutlinedTextField(
                     value = teethInput ?: catalogTeeth?.toString().orEmpty(),
                     onValueChange = {
