@@ -143,7 +143,7 @@ fun CalculatorScreen(padding: PaddingValues) {
 
     val workpieceFamily = when {
         isCastIronWorkpiece -> EndMillWorkpieceFamily.STRUCTURAL_STEEL_OR_CAST_IRON
-        isAluminiumWorkpiece -> EndMillWorkpieceFamily.ALUМINIUM_ALLOY
+        isAluminiumWorkpiece -> EndMillWorkpieceFamily.ALUMINIUM_ALLOY
         workMaterialText.contains("сталь") && !workMaterialText.contains("нержав") ->
             EndMillWorkpieceFamily.STRUCTURAL_STEEL_OR_CAST_IRON
         else -> null
