@@ -63,6 +63,19 @@ class MillingReferenceTablesTest {
             0.0001
         )
         assertNull(MillingReferenceTables.applyEndMillFeedCorrections(0.10, 5.01, true, false))
+        // Apply the 0.02 HSS minimum when all handbook factors would
+        // otherwise reduce fz below the minimum recommendation.
+        assertEquals(
+            0.02,
+            MillingReferenceTables.applyEndMillFeedCorrections(0.03, 5.0, false, true)!!,
+            0.0001
+        )
+        // Carbide callers can supply the separate 0.03 mm/tooth minimum.
+        assertEquals(
+            0.03,
+            MillingReferenceTables.applyEndMillFeedCorrections(0.04, 5.0, false, true, 0.03)!!,
+            0.0001
+        )
         assertNull(MillingReferenceTables.applyEndMillFeedCorrections(0.10, Double.NaN, true, false))
     }
 
