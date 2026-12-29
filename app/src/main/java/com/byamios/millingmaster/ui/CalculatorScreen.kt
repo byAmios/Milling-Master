@@ -168,8 +168,8 @@ fun CalculatorScreen(padding: PaddingValues) {
         material == null -> "Добавь материал заготовки в каталоге «Материалы»."
         tool == null -> "Добавь фрезу в каталоге «Инструмент»."
         diameterValue == null -> "Проверь диаметр: нужно положительное число, например 16."
-        effectiveTeeth == null -> "Для выбранной фрезы не задано количество зубьев/пластин. Введи его вручную в поле ниже."
-        effectiveTeeth <= 0 -> "Количество зубьев должно быть целым числом больше нуля."
+        effectiveTeeth == null -> "Для выбранной фрезы не задано эффективное число зубьев Zc. Введи его вручную в поле ниже."
+        effectiveTeeth <= 0 -> "Эффективное число зубьев Zc должно быть целым числом больше нуля."
         preset == null -> "Не указан или не распознан материал инструмента. Укажи Р6М5/Р18 для быстрорежущей стали либо точную марку твёрдого сплава/пластин."
         recommendedVc == null || !recommendedVc.isFinite() || recommendedVc <= 0.0 -> "Не удалось определить скорость резания для выбранного материала."
         recommendedFz == null || !recommendedFz.isFinite() || recommendedFz <= 0.0 -> "Не удалось определить подачу на зуб для выбранной комбинации."
@@ -285,7 +285,7 @@ fun CalculatorScreen(padding: PaddingValues) {
                     ResultLine("Скорость резания Vc", "${recommendedVc.formatNumber()} м/мин")
                     ResultLine("Подача на зуб fz (оценка)", "${recommendedFz.formatNumber()} мм/зуб")
                     ResultLine("Охлаждение", coolant)
-                    ResultLine("Количество зубьев", "${effectiveTeeth} шт.")
+                    ResultLine("Эффективное число зубьев Zc", "${effectiveTeeth} шт.")
                     ResultLine("Фактическая скорость резания", "${result.actualCuttingSpeedMMin.formatNumber()} м/мин")
                     ResultLine("Фактическая подача на зуб", "${(result.feedMmMin / ((selectedRpmStep ?: 1.0) * (effectiveTeeth ?: 1))).formatNumber()} мм/зуб")
                     if (machineLimited) {
