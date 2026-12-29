@@ -324,7 +324,8 @@ fun CalculatorScreen(padding: PaddingValues) {
     val hardGeometryIssue = when {
         !manualMode && isSolidEndMill && overhangCorrection == null ->
             "Отношение вылета L/D больше 5. Для справочной поправки такой вылет не предусмотрен."
-        referenceMaxArea != null && areaProduct != null &&
+        referenceMaxArea != null && operationType != "Вертикальное врезание" &&
+            areaProduct != null &&
             areaProduct > referenceMaxArea * limitCorrection25 *
                 (if (operationType == "Паз") 0.5 else 1.0) ->
             "Произведение ap×ae превышает предел таблицы 6.23 для выбранных материала и диаметра. Раздели обработку на несколько проходов либо проверь паспорт/технологию."
