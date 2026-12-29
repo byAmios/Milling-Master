@@ -130,16 +130,19 @@ private fun ToolEditorDialog(
     var type by remember(initial) { mutableStateOf(initial?.toolType.orEmpty()) }
     var material by remember(initial) { mutableStateOf(initial?.toolMaterial.orEmpty()) }
     var diameter by remember(initial) { mutableStateOf(initial?.diameterMm?.toString().orEmpty()) }
-    var count by remember(initial) { mutableStateOf((initial?.insertCount ?: initial?.cuttingEdges)?.toString().orEmpty()) }
+    var insertCount by remember(initial) { mutableStateOf(initial?.insertCount?.toString().orEmpty()) }
+    var effectiveTeeth by remember(initial) { mutableStateOf(initial?.cuttingEdges?.toString().orEmpty()) }
     var grade by remember(initial) { mutableStateOf(initial?.insertGrade.orEmpty()) }
     var notes by remember(initial) { mutableStateOf(initial?.notes.orEmpty()) }
     val insertTool = initial?.insertCount != null ||
         listOf("голов", "пласт", "корпусн", "с мп", "смп", "снп", "сменными пластинами")
             .any { type.contains(it, ignoreCase = true) }
     val parsedDiameter = diameter.replace(',', '.').toDoubleOrNull()
-    val parsedCount = count.toIntOrNull()
-    val validNumbers = (diameter.isBlank() || (parsedDiameter != null && parsedDiameter > 0.0)) &&
-        (count.isBlank() || (parsedCount != null && parsedCount > 0))
+    val parsedInsertCount = insertCount.toIntOrNull()
+    val parsedEffectiveTeeth = effectiveTeeth.toIntOrNull()
+    val validNumbers = (diameter.isBlank() || (parsedDiameter != null && parsedDiameter.isFinite() && parsedDiameter > 0.0)) &&
+        (insertCount.isBlank() || (parsedInsertCount != null && parsedInsertCount > 0)) &&
+        (effectiveTeeth.isBlank() || (parsedEffectiveTeeth != null && parsedEffectiveTeeth > 0))
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -150,10 +153,21 @@ private fun ToolEditorDialog(
                 OutlinedTextField(type, { type = it }, label = { Text("Тип инструмента") }, singleLine = true)
                 OutlinedTextField(material, { material = it }, label = { Text("Материал инструмента") }, singleLine = true)
                 OutlinedTextField(diameter, { diameter = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' } }, label = { Text("Диаметр, мм") }, singleLine = true, keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                if (insertTool) {
+                    OutlinedTextField(
+                        insertCount,
+                        { insertCount = it.filter(Char::isDigit) },
+                        label = { Text("Физическое количество пластин, шт.") },
+                        supportingText = { Text("Общее число пластин на корпусе. Не подменяет эффективное число зубьев Zc.") },
+                        singleLine = true,
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Number)
+                    )
+                }
                 OutlinedTextField(
-                    count,
-                    { count = it.filter(Char::isDigit) },
-                    label = { Text(if (insertTool) "Количество пластин, шт." else "Количество зубьев, шт.") },
+                    effectiveTeeth,
+                    { effectiveTeeth = it.filter(Char::isDigit) },
+                    label = { Text("Эффективное число зубьев Zc") },
+                    supportingText = { Text("Для фрезы с пластинами укажи число зубьев, одновременно учитываемое в расчёте подачи по рекомендации изготовителя/технологии.") },
                     singleLine = true,
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Number)
                 )
@@ -172,8 +186,8 @@ private fun ToolEditorDialog(
                             toolType = type.trim(),
                             toolMaterial = material.trim(),
                             diameterMm = parsedDiameter,
-                            insertCount = if (insertTool) parsedCount else null,
-                            cuttingEdges = if (insertTool) null else parsedCount,
+                            insertCount = if (insertTool) parsedInsertCount else null,
+                            cuttingEdges = parsedEffectiveTeeth,
                             insertGrade = grade.trim(),
                             notes = notes.trim()
                         )
