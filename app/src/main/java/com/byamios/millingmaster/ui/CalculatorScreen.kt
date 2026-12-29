@@ -164,6 +164,7 @@ fun CalculatorScreen(padding: PaddingValues) {
         diameterValue == null -> "Проверь диаметр: нужно положительное число, например 16."
         teeth == null -> "Для выбранной фрезы не задано количество зубьев/пластин. Введи его вручную в поле ниже."
         teeth <= 0 -> "Количество зубьев должно быть целым числом больше нуля."
+        preset == null -> "Не указан или не распознан материал инструмента. Укажи Р6М5/Р18 для быстрорежущей стали либо точную марку твёрдого сплава/пластин."
         recommendedVc == null || !recommendedVc.isFinite() || recommendedVc <= 0.0 -> "Не удалось определить скорость резания для выбранного материала."
         recommendedFz == null || !recommendedFz.isFinite() || recommendedFz <= 0.0 -> "Не удалось определить подачу на зуб для выбранной комбинации."
         rawResult == null -> "Расчёт не прошёл проверку входных значений. Проверь диаметр, число зубьев и режим."
@@ -362,7 +363,7 @@ private fun cuttingPreset(material: WorkMaterialEntity, tool: ToolEntity?): Cutt
             if (carbide) CuttingPreset(70.0, 0.03, "Неуточнённая группа • твёрдый сплав", "Материал не распознан: выбрана сниженная отправная точка, уточни группу материала.")
             else CuttingPreset(18.0, 0.02, "Неуточнённая группа • Р6М5", "Материал не распознан: выбрана сниженная отправная точка, уточни группу материала.")
     }
-    return base
+    return base.copy(sourceLabel = "Оценочный профиль приложения • ${base.sourceLabel}")
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
