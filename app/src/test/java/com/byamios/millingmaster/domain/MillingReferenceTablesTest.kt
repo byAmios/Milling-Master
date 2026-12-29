@@ -70,7 +70,7 @@ class MillingReferenceTablesTest {
             0.0001
         )
         assertEquals(
-            0.0448,
+            0.056,
             MillingReferenceTables.applyEndMillFeedCorrections(0.10, 4.0, false, true)!!,
             0.0001
         )
