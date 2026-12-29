@@ -121,9 +121,7 @@ fun CalculatorScreen(padding: PaddingValues) {
                 diameterMm = diameterValue,
                 effectiveTeeth = effectiveTeeth,
                 cuttingSpeedMMin = recommendedVc,
-                feedPerToothMm = recommendedFz,
-                axialDepthMm = 1.0,
-                radialWidthMm = diameterValue
+                feedPerToothMm = recommendedFz
             )
         )
     } else null
@@ -333,7 +331,7 @@ fun CalculatorScreen(padding: PaddingValues) {
                     style = MaterialTheme.typography.bodySmall
                 )
                 Text(
-                    "Пока это консервативные стартовые профили, а не паспортные данные производителя. Перед работой сверяй режим с рекомендациями изготовителя фрезы, жёсткостью станка и условиями закрепления. Для безопасного стартового расчёта заложен понижающий коэффициент подачи, соответствующий тяжёлому режиму полного зацепления.",
+                    "Это ориентировочные стартовые профили приложения, а не паспортные данные производителя. Поправки на СОЖ и ширину/глубину зацепления не применяются без исходных данных. Перед работой сверяй режим с каталогом изготовителя фрезы, жёсткостью станка и условиями закрепления.",
                     color = CalculatorMuted,
                     style = MaterialTheme.typography.bodySmall
                 )
