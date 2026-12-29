@@ -16,29 +16,6 @@ object MillingReferenceTables {
 
     private val aluminiumDiameters = listOf(8.0, 12.0, 16.0, 20.0, 25.0, 32.0, 36.0)
 
-    private val castIronDiameters = listOf(8.0, 10.0, 12.0, 16.0, 20.0, 25.0, 32.0, 36.0)
-
-    // Kosovskiy, 2001, table 6.24: cast iron, solid end mills.
-    // The printed table contains separate HSS and carbide groups; the
-    // values in the source are identical in the two groups.
-    private val castIronFeedRows = listOf(
-        AluminiumHssFeedRow(5.0, listOf(0.09, 0.10, 0.12, 0.12, 0.17, 0.21, 0.23, null)),
-        AluminiumHssFeedRow(10.0, listOf(0.08, 0.08, 0.10, 0.11, 0.15, 0.18, 0.19, 0.23)),
-        AluminiumHssFeedRow(15.0, listOf(0.07, 0.07, 0.09, 0.10, 0.13, 0.16, 0.17, 0.21)),
-        AluminiumHssFeedRow(20.0, listOf(0.06, 0.06, 0.08, 0.09, 0.12, 0.14, 0.15, 0.19)),
-        AluminiumHssFeedRow(30.0, listOf(0.05, 0.05, 0.07, 0.08, 0.10, 0.13, 0.15, 0.17)),
-        AluminiumHssFeedRow(40.0, listOf(0.04, 0.04, 0.06, 0.07, 0.08, 0.12, 0.13, 0.15)),
-        AluminiumHssFeedRow(50.0, listOf(null, 0.04, 0.05, 0.06, 0.07, 0.10, 0.11, 0.12)),
-        AluminiumHssFeedRow(65.0, listOf(null, null, 0.04, 0.05, 0.06, 0.08, 0.09, 0.11)),
-        AluminiumHssFeedRow(80.0, listOf(null, null, null, 0.04, 0.05, 0.07, 0.08, 0.10)),
-        AluminiumHssFeedRow(100.0, listOf(null, null, null, null, 0.04, 0.06, 0.07, 0.09)),
-        AluminiumHssFeedRow(140.0, listOf(null, null, null, null, null, 0.05, 0.06, 0.08)),
-        AluminiumHssFeedRow(200.0, listOf(null, null, null, null, null, null, 0.05, 0.07)),
-        AluminiumHssFeedRow(300.0, listOf(null, null, null, null, null, null, null, 0.06)),
-        AluminiumHssFeedRow(400.0, listOf(null, null, null, null, null, null, null, 0.05)),
-        AluminiumHssFeedRow(600.0, listOf(null, null, null, null, null, null, null, null))
-    )
-
     // The 50 mm² row is cross-checked against the 1992 edition of the same
     // handbook, which preserves the complete row in searchable text.
     private val aluminiumHssFeedRows = listOf(
@@ -102,15 +79,29 @@ object MillingReferenceTables {
         maximumDiameterMm = 63.0
     )
 
-    /** Kosovskiy, 2001, table 6.24: HSS or carbide end mills on cast iron. */
-    fun castIronEndMillFeedPerTooth(
-        diameterMm: Double,
-        areaProductMm2: Double
-    ): Double? = conservativeLookup(
-        diameterMm,
-        areaProductMm2,
-        castIronDiameters,
-        castIronFeedRows,
-        maximumDiameterMm = 63.0
-    )
+    /**
+     * Applies the correction factors printed beside Kosovskiy's tables
+     * 6.24–6.26. This is applicable to the table 6.26 lookup in this app.
+     * Returns null for a missing/invalid overhang ratio outside the table.
+     */
+    fun applyEndMillFeedCorrections(
+        baseFeedPerTooth: Double,
+        overhangToDiameter: Double,
+        coarseTeeth: Boolean,
+        slotMilling: Boolean
+    ): Double? {
+        if (!baseFeedPerTooth.isFinite() || baseFeedPerTooth <= 0.0 ||
+            !overhangToDiameter.isFinite() || overhangToDiameter <= 0.0
+        ) return null
+        val overhangFactor = when {
+            overhangToDiameter <= 2.0 -> 1.0
+            overhangToDiameter <= 3.0 -> 0.9
+            overhangToDiameter <= 5.0 -> 0.8
+            else -> return null
+        }
+        val toothFactor = if (coarseTeeth) 1.0 else 0.7
+        val operationFactor = if (slotMilling) 0.8 else 1.0
+        return baseFeedPerTooth * overhangFactor * toothFactor * operationFactor
+    }
+
 }
