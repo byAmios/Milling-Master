@@ -41,6 +41,7 @@ import com.byamios.millingmaster.data.ToolEntity
 import com.byamios.millingmaster.data.WorkMaterialEntity
 import com.byamios.millingmaster.domain.MillingCalculator
 import com.byamios.millingmaster.domain.MillingInput
+import com.byamios.millingmaster.domain.MachineStepSelector
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.sqrt
@@ -102,15 +103,13 @@ fun CalculatorScreen(padding: PaddingValues) {
             )
         )
     } else null
-    val fuRpmSteps = listOf(28.0, 35.5, 45.0, 56.0, 71.0, 90.0, 112.0, 140.0, 180.0, 224.0, 280.0, 355.0, 450.0, 560.0, 710.0, 900.0, 1120.0, 1400.0)
-    val fuFeedSteps = listOf(16.0, 20.0, 25.0, 31.5, 40.0, 50.0, 63.0, 80.0, 100.0, 125.0, 160.0, 200.0, 250.0, 315.0, 400.0, 500.0, 630.0, 800.0)
     val selectedRpmStep = rawResult?.let { raw ->
-        if (isFu400R) fuRpmSteps.filter { it <= raw.rpmExact }.maxOrNull()
+        if (isFu400R) MachineStepSelector.selectFu400Rpm(raw.rpmExact)
         else if (is6T13) raw.rpm.coerceAtMost(1600).toDouble()
         else raw.rpm.toDouble()
     }
     val selectedFeedStep = rawResult?.let { raw ->
-        if (isFu400R) fuFeedSteps.filter { it <= raw.feedMmMin }.maxOrNull()
+        if (isFu400R) MachineStepSelector.selectFu400Feed(raw.feedMmMin)
         else if (is6T13) raw.feedMmMin.coerceAtMost(1600.0)
         else raw.feedMmMin
     }
@@ -122,7 +121,7 @@ fun CalculatorScreen(padding: PaddingValues) {
         )
     } else null
     val machineLimited = rawResult != null && result != null &&
-        (rawResult.rpm.toDouble() != selectedRpmStep || rawResult.feedMmMin > (selectedFeedStep ?: 0.0))
+        (rawResult.rpmExact > (selectedRpmStep ?: 0.0) || rawResult.feedMmMin > (selectedFeedStep ?: 0.0))
     val belowMachineMinimum = isFu400R && rawResult != null &&
         (selectedRpmStep == null || selectedFeedStep == null)
 
@@ -198,7 +197,7 @@ fun CalculatorScreen(padding: PaddingValues) {
                     ResultLine("Фактическая подача на зуб", "${(result.feedMmMin / ((selectedRpmStep ?: 1.0) * (teeth ?: 1))).formatNumber()} мм/зуб")
                     if (machineLimited) {
                         Text(
-                            "Режим ограничен возможностями выбранного станка. Промежуточные ступени оборотов и подач пока не учитываются.",
+                            "Режим скорректирован под доступные настройки станка: выбранные обороты и подача не превышают расчётные значения.",
                             color = CalculatorAccent,
                             style = MaterialTheme.typography.bodySmall
                         )
