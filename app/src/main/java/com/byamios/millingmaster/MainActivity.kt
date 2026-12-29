@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.byamios.millingmaster.ui.BackupScreen
+import com.byamios.millingmaster.ui.CalculatorScreen
 import com.byamios.millingmaster.ui.ToolCatalogScreen
 import com.byamios.millingmaster.ui.MachineCatalogScreen
 import com.byamios.millingmaster.ui.MaterialCatalogScreen
@@ -64,16 +65,12 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Section(val title: String) {
-    Home("Главная"), Machines("Станки"), Tools("Инструмент"),
-    Materials("Материалы"), More("Ещё")
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MillingMasterApp() {
     var selected by remember { mutableIntStateOf(0) }
-    val section = Section.entries[selected]
+    val sectionTitle = listOf("Расчёт", "Станки", "Инструмент", "Материалы", "Ещё", "Справочник", "Резервная копия")
+        .getOrElse(selected) { "Расчёт" }
 
     MaterialTheme(
         colorScheme = MaterialTheme.colorScheme.copy(
@@ -93,7 +90,7 @@ private fun MillingMasterApp() {
                     title = {
                         Column {
                             Text("MILLING MASTER", fontWeight = FontWeight.Black)
-                            Text(section.title.uppercase(), style = MaterialTheme.typography.labelSmall, color = Muted)
+                            Text(sectionTitle.uppercase(), style = MaterialTheme.typography.labelSmall, color = Muted)
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Ink)
@@ -102,7 +99,7 @@ private fun MillingMasterApp() {
             bottomBar = {
                 NavigationBar(containerColor = Panel) {
                     val items = listOf(
-                        Triple("Главная", Icons.Default.Home, 0),
+                        Triple("Расчёт", Icons.Default.Calculate, 0),
                         Triple("Станки", Icons.Default.Factory, 1),
                         Triple("Инструмент", Icons.Default.Build, 2),
                         Triple("Материалы", Icons.Default.Layers, 3),
@@ -120,7 +117,7 @@ private fun MillingMasterApp() {
             }
         ) { padding ->
             when (selected) {
-                0 -> HomeScreen(padding) { selected = it }
+                0 -> CalculatorScreen(padding)
                 1 -> MachineCatalogScreen(padding)
                 2 -> ToolCatalogScreen(padding)
                 3 -> MaterialCatalogScreen(padding)
