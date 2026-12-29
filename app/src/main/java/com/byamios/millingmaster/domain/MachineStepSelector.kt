@@ -1,0 +1,30 @@
+package com.byamios.millingmaster.domain
+
+/**
+ * Discrete mechanical settings for FU 400 R.
+ * Selection never rounds upward: the returned setting must not exceed the calculated target.
+ */
+object MachineStepSelector {
+    val fu400RpmSteps: List<Double> = listOf(
+        28.0, 35.5, 45.0, 56.0, 71.0, 90.0, 112.0, 140.0, 180.0,
+        224.0, 280.0, 355.0, 450.0, 560.0, 710.0, 900.0, 1120.0, 1400.0
+    )
+
+    val fu400FeedSteps: List<Double> = listOf(
+        16.0, 20.0, 25.0, 31.5, 40.0, 50.0, 63.0, 80.0, 100.0,
+        125.0, 160.0, 200.0, 250.0, 315.0, 400.0, 500.0, 630.0, 800.0
+    )
+
+    fun selectAtOrBelow(target: Double, steps: List<Double>): Double? {
+        if (!target.isFinite() || target <= 0.0 || steps.isEmpty()) return null
+        return steps.asSequence()
+            .filter { it.isFinite() && it > 0.0 && it <= target }
+            .maxOrNull()
+    }
+
+    fun selectFu400Rpm(target: Double): Double? =
+        selectAtOrBelow(target, fu400RpmSteps)
+
+    fun selectFu400Feed(target: Double): Double? =
+        selectAtOrBelow(target, fu400FeedSteps)
+}
