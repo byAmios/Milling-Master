@@ -48,6 +48,7 @@ import com.byamios.millingmaster.ui.ToolCatalogScreen
 import com.byamios.millingmaster.ui.MachineCatalogScreen
 import com.byamios.millingmaster.ui.MaterialCatalogScreen
 import com.byamios.millingmaster.ui.DatabaseInitializer
+import com.byamios.millingmaster.ui.ReferenceScreen
 
 private val Ink = Color(0xFF101418)
 private val Panel = Color(0xFF1B2228)
@@ -103,7 +104,7 @@ private fun MillingMasterApp() {
                         Triple("Станки", Icons.Default.Factory, 1),
                         Triple("Инструмент", Icons.Default.Build, 2),
                         Triple("Материалы", Icons.Default.Layers, 3),
-                        Triple("Ещё", Icons.Default.MenuBook, 4)
+                        Triple("Справочник", Icons.Default.MenuBook, 4)
                     )
                     items.forEach { (label, icon, index) ->
                         NavigationBarItem(
@@ -121,7 +122,7 @@ private fun MillingMasterApp() {
                 1 -> MachineCatalogScreen(padding)
                 2 -> ToolCatalogScreen(padding)
                 3 -> MaterialCatalogScreen(padding)
-                else -> SimpleListScreen(padding, "Разделы", listOf("Справочник и обозначения", "Резервное копирование", "Настройки"), "Справочные данные не являются готовым разрешением на запуск обработки.")
+                else -> ReferenceScreen(padding)
             }
         }
     }
