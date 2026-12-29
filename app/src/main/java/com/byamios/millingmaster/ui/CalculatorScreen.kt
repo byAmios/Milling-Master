@@ -562,8 +562,11 @@ private fun cuttingPreset(material: WorkMaterialEntity, tool: ToolEntity?): Cutt
     if (!carbide && !hss) return null
     val toolFamilyLabel = when {
         !carbide && !hss -> "не распознано"
-        carbide && listOf("вк4", "вк6", "вк8", "вк10", "вк3м", "вк6м", "вк8в").any { toolMaterialText.contains(it) } ||
-            Regex("""\bвк\d+[а-яё]*\b""").containsMatchIn(toolMaterialText) -> "твёрдый сплав группы ВК"
+        carbide && (
+            listOf("вк4", "вк6", "вк8", "вк10", "вк3м", "вк6м", "вк8в")
+                .any { toolMaterialText.contains(it) } ||
+                Regex("""\bвк\d+[а-яё]*\b""").containsMatchIn(toolMaterialText)
+        ) -> "твёрдый сплав группы ВК"
         carbide -> "твёрдый сплав группы ТК / сменная пластина"
         listOf("к5", "ф2к", "м4к", "ф5к").any { toolMaterialText.contains(it) } -> "кобальтовая быстрорежущая сталь HSS-E"
         else -> "быстрорежущая сталь HSS"
