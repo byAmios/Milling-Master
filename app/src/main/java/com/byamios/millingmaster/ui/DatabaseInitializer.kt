@@ -37,12 +37,21 @@ fun DatabaseInitializer() {
                 )
             )
         }
-        if (existingMachines.none { it.name.contains("6Т13-29", ignoreCase = true) }) {
+        val machine6T13 = existingMachines.firstOrNull {
+            it.name.contains("6Т13-29", ignoreCase = true) || it.model.contains("6Т13-29", ignoreCase = true)
+        }
+        if (machine6T13 == null) {
             database.machineDao().insert(
                 MachineEntity(
                     name = "6Т13-29",
                     model = "6Т13-29",
-                    notes = "Вертикально-фрезерный. Максимум: 1600 об/мин; подача X/Y: до 1600 мм/мин, Z: до 530 мм/мин. Точные ступени требуют проверки."
+                    notes = "Вертикально-фрезерный. Подтверждённые ступени шпинделя: 31,5–1600 об/мин; подачи X/Y: 12,5–1600 мм/мин. Для Z известен максимум 530 мм/мин, точные ступени не заданы."
+                )
+            )
+        } else if (machine6T13.notes.contains("Точные ступени требуют проверки", ignoreCase = true)) {
+            database.machineDao().update(
+                machine6T13.copy(
+                    notes = "Вертикально-фрезерный. Подтверждённые ступени шпинделя: 31,5–1600 об/мин; подачи X/Y: 12,5–1600 мм/мин. Для Z известен максимум 530 мм/мин, точные ступени не заданы."
                 )
             )
         }
