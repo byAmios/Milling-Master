@@ -46,7 +46,6 @@ import com.byamios.millingmaster.domain.MillingInput
 import com.byamios.millingmaster.domain.MachineStepSelector
 import java.util.Locale
 import kotlin.math.PI
-import kotlin.math.sqrt
 
 private val CalculatorPanel = Color(0xFF1B2228)
 private val CalculatorAccent = Color(0xFFFF9B42)
@@ -77,6 +76,10 @@ fun CalculatorScreen(padding: PaddingValues) {
     var teethInputToolId by remember { mutableStateOf<Long?>(null) }
     var coolant by remember { mutableStateOf("Без СОЖ") }
     var feedAxis by remember { mutableStateOf("X/Y") }
+    var operationType by remember { mutableStateOf("Плоскость / уступ / контур") }
+    var axialDepthText by remember { mutableStateOf("") }
+    var radialWidthText by remember { mutableStateOf("") }
+    var overhangText by remember { mutableStateOf("") }
 
     // Resolve selected records against the live database lists: a deleted item
     // must not remain silently usable through stale Compose state.
@@ -104,13 +107,48 @@ fun CalculatorScreen(padding: PaddingValues) {
     val activeTeethInput = teethInput.takeIf { teethInputToolId == tool?.id }
     val effectiveTeeth = if (activeTeethInput == null) catalogTeeth else activeTeethInput.toIntOrNull()
     val preset = material?.let { cuttingPreset(it, tool) }
-    val diameterFactor = diameterValue?.let { sqrt(it / 16.0).coerceIn(0.5, 1.5) } ?: 1.0
-    // Coolant alone does not provide a defensible universal multiplier for Vc or fz.
-    // Keep the selected method visible, but do not alter cutting data without
-    // a tool/material-specific manufacturer recommendation.
+    val axialDepth = axialDepthText.replace(',', '.').toDoubleOrNull()
+    val radialWidth = radialWidthText.replace(',', '.').toDoubleOrNull()
+    val overhang = overhangText.replace(',', '.').toDoubleOrNull()
+    val isEndMill = tool?.toolType?.contains("концев", ignoreCase = true) == true ||
+        tool?.toolType?.contains("шпоноч", ignoreCase = true) == true
+    val isHssTool = isHssCutterMaterial(tool)
+    val isCarbideTool = isCarbideCutterMaterial(tool)
+    val workMaterialText = "${material?.name.orEmpty()} ${material?.grade.orEmpty()} ${material?.groupName.orEmpty()}".lowercase()
+    val referenceMaxArea = if (isEndMill && (isHssTool || isCarbideTool) && diameterValue != null) {
+        endMillReferenceMaxArea(diameterValue, workMaterialText, isHssTool, isCarbideTool)
+    } else null
+    val areaProduct = if (axialDepth != null && radialWidth != null) axialDepth * radialWidth else null
+    val overhangRatio = if (overhang != null && diameterValue != null) overhang / diameterValue else null
+    val overhangCorrection = when {
+        overhangRatio == null -> 1.0
+        overhangRatio <= 2.0 -> 1.0
+        overhangRatio <= 3.0 -> 0.9
+        overhangRatio <= 5.0 -> 0.8
+        else -> null
+    }
+    val operationCorrection = if (operationType == "Паз") 0.8 else 1.0
+    // Base fz remains an approximate family-level starting value. The
+    // correction coefficients below are taken from Kosovskiy, 2001, table 6.24.
     val recommendedVc = preset?.vc
-    // These are preliminary heuristic values, not verified catalogue data.
-    val recommendedFz = preset?.fzAt16?.times(diameterFactor)
+    val recommendedFz = preset?.fzAt16?.times(overhangCorrection ?: 1.0)?.times(operationCorrection)
+    val geometryInputIssue = when {
+        (axialDepthText.isNotBlank() && (axialDepth == null || !axialDepth.isFinite() || axialDepth <= 0.0)) ->
+            "Глубина ap должна быть положительным числом."
+        (radialWidthText.isNotBlank() && (radialWidth == null || !radialWidth.isFinite() || radialWidth <= 0.0)) ->
+            "Ширина ae должна быть положительным числом."
+        (axialDepth != null) != (radialWidth != null) ->
+            "Для справочной проверки введи и глубину ap, и ширину ae."
+        (overhangText.isNotBlank() && (overhang == null || !overhang.isFinite() || overhang <= 0.0)) ->
+            "Вылет L должен быть положительным числом."
+        overhangCorrection == null ->
+            "Отношение вылета L/D больше 5. Для такого вылета справочные поправки не заданы — автоматический подбор остановлен."
+        areaProduct != null && referenceMaxArea != null && areaProduct > referenceMaxArea *
+            (if (overhangRatio != null && overhangRatio > 3.0) 0.75 else 1.0) *
+            (if (operationType == "Паз") 0.5 else 1.0) ->
+            "Произведение ap×ae превышает предел таблицы 6.23 для выбранного диаметра и материала фрезы. Раздели обработку на несколько проходов."
+        else -> null
+    }
     val isFu400R = MachineStepSelector.isFu400R(machine?.name, machine?.model)
     val is6T13 = MachineStepSelector.is6T13_29(machine?.name, machine?.model)
     val rawResult = if (diameterValue != null && effectiveTeeth != null && effectiveTeeth > 0 &&
@@ -138,7 +176,7 @@ fun CalculatorScreen(padding: PaddingValues) {
     val feedAtSelectedRpm = if (selectedRpmStep != null && effectiveTeeth != null && recommendedFz != null) {
         selectedRpmStep * effectiveTeeth * recommendedFz
     } else null
-    val selectedFeedStep = if (is6T13 && feedAxis == "Z") {
+    val selectedFeedStep = if ((is6T13 && feedAxis == "Z") || operationType == "Вертикальное врезание" || geometryInputIssue != null) {
         null
     } else {
         feedAtSelectedRpm?.let { feed ->
@@ -162,6 +200,8 @@ fun CalculatorScreen(padding: PaddingValues) {
         (selectedRpmStep == null || (selectedFeedStep == null && !(is6T13 && feedAxis == "Z")))
     val calculationIssue = when {
         machine == null -> "Добавь станок в каталоге «Станки»."
+        geometryInputIssue != null -> geometryInputIssue
+        operationType == "Вертикальное врезание" -> "Для вертикального врезания нужна отдельная табличная подача SBP из таблицы 6.27. Пока этот режим не выдаётся как обычная рабочая подача."
         is6T13 && feedAxis == "Z" -> "Для оси Z 6Т13-29 известен максимум 530 мм/мин, но точные ступени не подтверждены. Автоматический подбор для Z отключён."
         material == null -> "Добавь материал заготовки в каталоге «Материалы»."
         tool == null -> "Добавь фрезу в каталоге «Инструмент»."
@@ -243,6 +283,43 @@ fun CalculatorScreen(padding: PaddingValues) {
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
                 )
+                Text("Операция", color = CalculatorMuted)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("Плоскость / уступ / контур", "Паз", "Вертикальное врезание").forEach { operation ->
+                        FilterChip(
+                            selected = operationType == operation,
+                            onClick = { operationType = operation },
+                            label = { Text(operation) }
+                        )
+                    }
+                }
+                OutlinedTextField(
+                    value = axialDepthText,
+                    onValueChange = { axialDepthText = it.filter { ch -> ch.isDigit() || ch == ',' || ch == '.' } },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Глубина резания ap, мм") },
+                    supportingText = { Text("Необязательно, но нужно для проверки предельного произведения ap×ae по справочнику.") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                )
+                OutlinedTextField(
+                    value = radialWidthText,
+                    onValueChange = { radialWidthText = it.filter { ch -> ch.isDigit() || ch == ',' || ch == '.' } },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Ширина резания ae, мм") },
+                    supportingText = { Text("Для паза обычно соответствует ширине паза/зацепления; ориентируйся на фактическую схему.") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                )
+                OutlinedTextField(
+                    value = overhangText,
+                    onValueChange = { overhangText = it.filter { ch -> ch.isDigit() || ch == ',' || ch == '.' } },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Вылет фрезы L от держателя, мм") },
+                    supportingText = { Text("По отношению L/D справочник задаёт поправку подачи на зуб.") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                )
                 OutlinedTextField(
                     value = teethInput ?: catalogTeeth?.toString().orEmpty(),
                     onValueChange = {
@@ -295,7 +372,7 @@ fun CalculatorScreen(padding: PaddingValues) {
                     }
                     Text(preset.sourceLabel, color = CalculatorMuted, style = MaterialTheme.typography.bodySmall)
                     Text(preset.note, color = CalculatorMuted, style = MaterialTheme.typography.bodySmall)
-                    Text("Переключатель охлаждения не меняет численные режимы: универсальной поправки СОЖ для всех сочетаний материала и инструмента нет. Указанные Vc/fz — ориентировочные оценки, их нужно сверять с каталогом изготовителя фрезы.", color = CalculatorMuted, style = MaterialTheme.typography.bodySmall)
+                    Text("Переключатель охлаждения не меняет численные режимы: универсальной поправки СОЖ для всех сочетаний материала и инструмента нет. Базовые Vc/fz пока остаются предварительными оценками; для концевых фрез при заполненной геометрии применяются справочные поправки по вылету и пазу, а также проверяется предел ap×ae по Косовскому, 2001, таблицы 6.23–6.24.", color = CalculatorMuted, style = MaterialTheme.typography.bodySmall)
                     if (!isFu400R && !is6T13) {
                         Text("Для этого станка в приложении нет подтверждённых ступеней оборотов и подачи. Значения выше — расчётные цели, проверь их по паспорту станка.", color = CalculatorAccent, style = MaterialTheme.typography.bodySmall)
                     }
@@ -331,7 +408,7 @@ fun CalculatorScreen(padding: PaddingValues) {
                     style = MaterialTheme.typography.bodySmall
                 )
                 Text(
-                    "Это ориентировочные стартовые профили приложения, а не паспортные данные производителя. Для fz используется условная поправка по диаметру √(Dcap/16), ограниченная диапазоном 0,5–1,5; это эвристика, а не формула изготовителя. Поправки на СОЖ и ширину/глубину зацепления не применяются без исходных данных. Перед работой сверяй режим с каталогом изготовителя фрезы, жёсткостью станка и условиями закрепления.",
+                    "Vc и базовая fz пока остаются предварительными оценками, а не полной автоматической оцифровкой всех справочных таблиц. Удалена необоснованная поправка fz по √(D/16). Для концевых фрез добавлены реальные параметры ap, ae и L, поправки из таблицы 6.24 и контроль предела ap×ae из таблицы 6.23. Для вертикального врезания расчёт блокируется: нужна отдельная подача из таблицы 6.27. Перед работой сверяй режим с каталогом изготовителя, жёсткостью станка и закреплением.",
                     color = CalculatorMuted,
                     style = MaterialTheme.typography.bodySmall
                 )
@@ -339,6 +416,58 @@ fun CalculatorScreen(padding: PaddingValues) {
         }
         Spacer(Modifier.height(8.dp))
     }
+}
+
+private fun isHssCutterMaterial(tool: ToolEntity?): Boolean {
+    val value = "${tool?.toolMaterial.orEmpty()} ${tool?.insertGrade.orEmpty()}".lowercase()
+    return listOf(
+        "р6м5", "10р6м5", "р6м3", "р18", "р9", "р12",
+        "р6м5к5", "р9ф2к10", "р9м4к8", "р18ф2к5", "р10ф5к5",
+        "быстрореж", "hss", "m2"
+    ).any { value.contains(it) }
+}
+
+private fun isCarbideCutterMaterial(tool: ToolEntity?): Boolean {
+    val value = "${tool?.toolMaterial.orEmpty()} ${tool?.insertGrade.orEmpty()}".lowercase()
+    return listOf(
+        "твердосплав", "твёрдосплав", "твердый сплав", "твёрдый сплав",
+        "карбид", "пластин", "снп", "смп",
+        "т5к10", "т15к6", "т14к8", "тт7к12", "тт20к9", "т30к4", "т5к12в",
+        "вк4", "вк6", "вк8", "вк10", "вк3м", "вк6м", "вк8в"
+    ).any { value.contains(it) } ||
+        Regex("""\bвк\d+[а-яё]*\b""").containsMatchIn(value)
+}
+
+/**
+ * Kosovskiy, "Справочник фрезеровщика", 2001, table 6.23.
+ * Returns the conservative maximum ap*ae (mm²) for end mills.
+ * For an intermediate diameter, the next lower tabulated diameter is used.
+ */
+private fun endMillReferenceMaxArea(
+    diameterMm: Double,
+    workMaterialText: String,
+    isHss: Boolean,
+    isCarbide: Boolean
+): Double? {
+    if (!diameterMm.isFinite() || diameterMm < 8.0 || diameterMm > 63.0) return null
+    val diameters = listOf(8.0, 12.0, 16.0, 20.0, 25.0, 32.0, 36.0)
+    val index = diameters.indexOfLast { it <= diameterMm }
+    if (index < 0) return null
+    val isAluminium = workMaterialText.contains("алю")
+    val isCastIron = workMaterialText.contains("чуг")
+    val isStructuralSteel = workMaterialText.contains("сталь") && !workMaterialText.contains("нержав")
+    if (!isAluminium && !isCastIron && !isStructuralSteel) return null
+
+    val values = when {
+        isAluminium && isHss -> listOf(100.0, 140.0, 200.0, 300.0, 400.0, 600.0, 1000.0)
+        isAluminium && isCarbide -> return null // table 6.23 does not provide this combination
+        (isCastIron || isStructuralSteel) && isHss ->
+            listOf(65.0, 100.0, 140.0, 200.0, 300.0, 400.0, 600.0)
+        (isCastIron || isStructuralSteel) && isCarbide ->
+            listOf(0.0, 65.0, 100.0, 140.0, 200.0, 300.0, 400.0)
+        else -> return null
+    }
+    return values[index].takeIf { it > 0.0 }
 }
 
 private fun cuttingPreset(material: WorkMaterialEntity, tool: ToolEntity?): CuttingPreset? {
