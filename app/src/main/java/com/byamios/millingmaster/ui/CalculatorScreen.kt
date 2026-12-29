@@ -241,7 +241,7 @@ fun CalculatorScreen(padding: PaddingValues) {
                     },
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text("Количество зубьев фрезы") },
-                    supportingText = { Text("Для концевой фрезы укажи число режущих зубьев. Значение из карточки инструмента можно изменить.") },
+                    supportingText = { Text("Укажи фактическое число режущих зубьев или пластин. Значение из карточки инструмента можно изменить.") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                 )
@@ -334,7 +334,7 @@ fun CalculatorScreen(padding: PaddingValues) {
 private fun cuttingPreset(material: WorkMaterialEntity, tool: ToolEntity?): CuttingPreset? {
     val materialText = "${material.name} ${material.grade} ${material.groupName}".lowercase()
     val toolMaterialText = "${tool?.toolMaterial.orEmpty()} ${tool?.insertGrade.orEmpty()}".lowercase()
-    val carbide = listOf("твердосплав", "карбид", "пластин", "снп", "смп", "т15к6", "т5к10")
+    val carbide = listOf("твердосплав", "твёрдосплав", "карбид", "пластин", "снп", "смп", "т15к6", "т5к10")
         .any { toolMaterialText.contains(it) } ||
         Regex("""\bвк\d*\b""").containsMatchIn(toolMaterialText)
     val hss = listOf("р6м5", "р18", "быстрореж", "hss", "m2")
