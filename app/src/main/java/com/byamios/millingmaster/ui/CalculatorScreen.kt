@@ -287,7 +287,6 @@ fun CalculatorScreen(padding: PaddingValues) {
         cuttingPass != "Черновая" -> "Таблица 6.28 не используется для чистового режима без отдельной рекомендации."
         material?.hardnessHB == null -> "Для таблицы 6.28 укажи фактическую твёрдость стали HB в карточке материала."
         table628SteelGroupFactor == null -> "В карточке материала укажи группу стали: углеродистая, хромистая/хромоникелевая/хромованадиевая, прочая легированная, инструментальная или подшипниковая."
-        coolant != "СОЖ" -> "Для скоростей таблицы 6.28 при обработке стали HSS-фрезой требуется СОЖ. Выбери «СОЖ»."
         axialDepth == null || diameterValue == null -> "Для таблицы 6.28 нужно заполнить диаметр D и осевую глубину ap: используется отношение t/D."
         table628Fz == null -> "Введи fz от 0,02 до 0,25 мм/зуб. Это значение должно быть взято из таблицы 6.25 или паспорта фрезы."
         table628BaseVc == null -> "Для отношения ap/D и fz нет ячейки таблицы 6.28. За пределы таблицы не экстраполируем."
@@ -311,16 +310,16 @@ fun CalculatorScreen(padding: PaddingValues) {
         else -> null
     }
 
-    val hardGeometryIssue = if (manualMode) null else when {
-        isSolidEndMill && overhangCorrection == null ->
-            "Отношение вылета L/D больше 5. Для такого вылета поправки справочника не заданы — расчёт остановлен."
-        areaProduct != null && referenceMaxArea != null &&
+    val hardGeometryIssue = when {
+        !manualMode && isSolidEndMill && overhangCorrection == null ->
+            "Отношение вылета L/D больше 5. Для справочной поправки такой вылет не предусмотрен."
+        referenceMaxArea != null && areaProduct != null &&
             areaProduct > referenceMaxArea * limitCorrection25 *
                 (if (operationType == "Паз") 0.5 else 1.0) ->
-            "Произведение ap×ae превышает предел таблицы 6.23. Раздели обработку на несколько проходов."
+            "Произведение ap×ae превышает предел таблицы 6.23 для выбранных материала и диаметра. Раздели обработку на несколько проходов либо проверь паспорт/технологию."
         else -> null
     }
-    val geometryInputIssue = if (manualMode) manualInputIssue else when {
+    val geometryInputIssue = when {
         (axialDepthText.isNotBlank() && (axialDepth == null || !axialDepth.isFinite() || axialDepth <= 0.0)) ->
             "Глубина ap должна быть положительным числом."
         (radialWidthText.isNotBlank() && (radialWidth == null || !radialWidth.isFinite() || radialWidth <= 0.0)) ->
@@ -330,6 +329,7 @@ fun CalculatorScreen(padding: PaddingValues) {
         (overhangText.isNotBlank() && (overhang == null || !overhang.isFinite() || overhang <= 0.0)) ->
             "Вылет L должен быть положительным числом."
         hardGeometryIssue != null -> hardGeometryIssue
+        manualMode && manualInputIssue != null -> manualInputIssue
         table628Mode && table628Issue != null -> table628Issue
         !manualMode && !table628Mode && referenceFzIssue != null && !allowEstimatedProfiles -> referenceFzIssue
         !manualMode && !table628Mode && tableGeometryIssue != null && referenceFzCandidate && !allowEstimatedProfiles -> tableGeometryIssue
@@ -395,7 +395,7 @@ fun CalculatorScreen(padding: PaddingValues) {
         geometryInputIssue != null -> geometryInputIssue
         referenceFzIssue != null && !allowEstimatedProfiles && !manualMode && !table628Mode -> referenceFzIssue
         table628Mode && table628Issue != null -> table628Issue
-        isEndMill && operationType == "Вертикальное врезание" -> "Для вертикального врезания нужна отдельная табличная подача SBP из таблицы 6.27. Пока этот режим не выдаётся как обычная рабочая подача."
+        isEndMill && operationType == "Вертикальное врезание" && !manualMode -> "Для вертикального врезания нужна отдельная табличная подача SBP из таблицы 6.27. В ручном режиме можно ввести паспортные Vc/fz, но геометрия и ограничения станка всё равно проверяются."
         is6T13 && feedAxis == "Z" -> "Для оси Z 6Т13-29 известен максимум 530 мм/мин, но точные ступени не подтверждены. Автоматический подбор для Z отключён."
         material == null -> "Добавь материал заготовки в каталоге «Материалы»."
         tool == null -> "Добавь фрезу в каталоге «Инструмент»."
@@ -654,7 +654,7 @@ fun CalculatorScreen(padding: PaddingValues) {
                         )
                     }
                     Text(
-                        "Таблица 6.28 даёт скорость Vc для HSS-концевых фрез по конструкционным сталям. Требуются твёрдость HB и группа стали в карточке материала, глубина ap, диаметр D, фактическое fz и СОЖ. Табличная мощность пока не рассчитывается.",
+                        "Таблица 6.28 даёт скорость Vc для HSS-концевых фрез по конструкционным сталям. Требуются твёрдость HB и группа стали в карточке материала, глубина ap, диаметр D, фактическое fz, корка и период стойкости T. Табличная мощность пока не рассчитывается; применение СОЖ сверяй с конкретной технологией.",
                         color = CalculatorAccent,
                         style = MaterialTheme.typography.bodySmall
                     )
