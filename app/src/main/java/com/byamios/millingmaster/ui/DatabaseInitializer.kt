@@ -8,6 +8,7 @@ import com.byamios.millingmaster.data.MachineEntity
 import com.byamios.millingmaster.data.MillingDatabaseProvider
 import com.byamios.millingmaster.data.ToolEntity
 import com.byamios.millingmaster.data.WorkMaterialEntity
+import com.byamios.millingmaster.domain.MachineStepSelector
 import kotlinx.coroutines.flow.first
 
 @Composable
@@ -18,7 +19,8 @@ fun DatabaseInitializer() {
     LaunchedEffect(database) {
         val existingMachines = database.machineDao().observeAll().first()
         val fuMachine = existingMachines.firstOrNull {
-            it.name.contains("FSS", ignoreCase = true) || it.name.contains("FU 400", ignoreCase = true)
+            MachineStepSelector.isFu400R(it.name, it.model) ||
+                it.name.contains("FSS", ignoreCase = true)
         }
         if (fuMachine == null) {
             database.machineDao().insert(
@@ -38,7 +40,7 @@ fun DatabaseInitializer() {
             )
         }
         val machine6T13 = existingMachines.firstOrNull {
-            it.name.contains("6Т13-29", ignoreCase = true) || it.model.contains("6Т13-29", ignoreCase = true)
+            MachineStepSelector.is6T13_29(it.name, it.model)
         }
         if (machine6T13 == null) {
             database.machineDao().insert(
@@ -65,6 +67,26 @@ fun DatabaseInitializer() {
         }
 
         val existingTools = database.toolDao().observeAll().first()
+        // Earlier development builds seeded guessed insert counts. Remove only
+        // those exact untouched defaults; keep any values the user has edited.
+        existingTools.forEach { tool ->
+            val oldUnverified200 = tool.name.equals("Торцевая головка Ø200", true) &&
+                tool.diameterMm == 200.0 && tool.insertCount == 12 &&
+                tool.cuttingEdges == null && tool.toolMaterial.isBlank() &&
+                tool.insertGrade.isBlank() && tool.notes.isBlank()
+            val oldUnverified100 = tool.name.equals("Торцевая головка Ø100", true) &&
+                tool.diameterMm == 100.0 && tool.insertCount == 8 &&
+                tool.cuttingEdges == null &&
+                tool.notes == "Количество пластин требует подтверждения"
+            if (oldUnverified200 || oldUnverified100) {
+                database.toolDao().update(
+                    tool.copy(
+                        insertCount = null,
+                        notes = "Количество пластин не подтверждено. Укажи фактическое число по корпусу."
+                    )
+                )
+            }
+        }
         val defaultTools = listOf(
             ToolEntity(name = "Концевая фреза Р6М5", toolType = "Концевая фреза", toolMaterial = "Р6М5", cuttingEdges = 5),
             ToolEntity(name = "Дисковая фреза Р6М5", toolType = "Дисковая фреза", toolMaterial = "Р6М5"),
