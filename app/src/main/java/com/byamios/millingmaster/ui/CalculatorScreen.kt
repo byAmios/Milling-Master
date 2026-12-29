@@ -41,9 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import com.byamios.millingmaster.data.MachineEntity
 import com.byamios.millingmaster.data.MillingDatabaseProvider
-import com.byamios.millingmaster.data.WorkMaterialEntity
 import com.byamios.millingmaster.domain.MachineStepSelector
 import com.byamios.millingmaster.domain.MillingInput
 import com.byamios.millingmaster.domain.MillingOperatingPointSelector
