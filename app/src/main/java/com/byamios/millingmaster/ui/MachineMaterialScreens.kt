@@ -50,6 +50,8 @@ fun MachineCatalogScreen(padding: PaddingValues) {
     val scope = rememberCoroutineScope()
     var editorOpen by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<MachineEntity?>(null) }
+    var search by remember { mutableStateOf("") }
+    var pendingDelete by remember { mutableStateOf<MachineEntity?>(null) }
 
     Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp, vertical = 12.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -60,8 +62,11 @@ fun MachineCatalogScreen(padding: PaddingValues) {
             Button(onClick = { editing = null; editorOpen = true }) { Text("Добавить") }
         }
         Spacer(Modifier.height(12.dp))
+        OutlinedTextField(search, { search = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Поиск по станкам") }, singleLine = true)
+        Spacer(Modifier.height(10.dp))
+        val filteredMachines = machines.filter { (it.name + " " + it.model + " " + it.notes).contains(search, ignoreCase = true) }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
-            items(machines, key = { it.id }) { machine ->
+            items(filteredMachines, key = { it.id }) { machine ->
                 Card(colors = CardDefaults.cardColors(containerColor = CatalogPanel), shape = RoundedCornerShape(16.dp)) {
                     Column(Modifier.fillMaxWidth().padding(15.dp)) {
                         Text(machine.name, fontWeight = FontWeight.SemiBold)
@@ -69,7 +74,7 @@ fun MachineCatalogScreen(padding: PaddingValues) {
                         if (machine.notes.isNotBlank()) Text(machine.notes, color = CatalogMuted)
                         Row {
                             TextButton(onClick = { editing = machine; editorOpen = true }) { Text("Изменить") }
-                            TextButton(onClick = { scope.launch { database.machineDao().deleteById(machine.id) } }) {
+                            TextButton(onClick = { pendingDelete = machine }) {
                                 Text("Удалить", color = Color(0xFFFF8A80))
                             }
                         }
@@ -77,6 +82,17 @@ fun MachineCatalogScreen(padding: PaddingValues) {
                 }
             }
         }
+    }
+
+
+    pendingDelete?.let { machine ->
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text("Удалить станок?") },
+            text = { Text("Профиль «${machine.name}» будет удалён из каталога.") },
+            confirmButton = { Button(onClick = { scope.launch { database.machineDao().deleteById(machine.id) }; pendingDelete = null }) { Text("Удалить") } },
+            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("Отмена") } }
+        )
     }
 
     if (editorOpen) {
@@ -115,6 +131,8 @@ fun MaterialCatalogScreen(padding: PaddingValues) {
     val scope = rememberCoroutineScope()
     var editorOpen by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<WorkMaterialEntity?>(null) }
+    var search by remember { mutableStateOf("") }
+    var pendingDelete by remember { mutableStateOf<WorkMaterialEntity?>(null) }
 
     Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp, vertical = 12.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -125,8 +143,11 @@ fun MaterialCatalogScreen(padding: PaddingValues) {
             Button(onClick = { editing = null; editorOpen = true }) { Text("Добавить") }
         }
         Spacer(Modifier.height(12.dp))
+        OutlinedTextField(search, { search = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Поиск по материалам") }, singleLine = true)
+        Spacer(Modifier.height(10.dp))
+        val filteredMaterials = materials.filter { (it.name + " " + it.grade + " " + it.groupName + " " + it.notes).contains(search, ignoreCase = true) }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
-            items(materials, key = { it.id }) { material ->
+            items(filteredMaterials, key = { it.id }) { material ->
                 Card(colors = CardDefaults.cardColors(containerColor = CatalogPanel), shape = RoundedCornerShape(16.dp)) {
                     Column(Modifier.fillMaxWidth().padding(15.dp)) {
                         Text(material.name, fontWeight = FontWeight.SemiBold)
@@ -135,7 +156,7 @@ fun MaterialCatalogScreen(padding: PaddingValues) {
                         if (material.notes.isNotBlank()) Text(material.notes, color = CatalogMuted)
                         Row {
                             TextButton(onClick = { editing = material; editorOpen = true }) { Text("Изменить") }
-                            TextButton(onClick = { scope.launch { database.workMaterialDao().deleteById(material.id) } }) {
+                            TextButton(onClick = { pendingDelete = material }) {
                                 Text("Удалить", color = Color(0xFFFF8A80))
                             }
                         }
@@ -143,6 +164,17 @@ fun MaterialCatalogScreen(padding: PaddingValues) {
                 }
             }
         }
+    }
+
+
+    pendingDelete?.let { material ->
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text("Удалить материал?") },
+            text = { Text("Запись «${material.name}» будет удалена из каталога.") },
+            confirmButton = { Button(onClick = { scope.launch { database.workMaterialDao().deleteById(material.id) }; pendingDelete = null }) { Text("Удалить") } },
+            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("Отмена") } }
+        )
     }
 
     if (editorOpen) {
