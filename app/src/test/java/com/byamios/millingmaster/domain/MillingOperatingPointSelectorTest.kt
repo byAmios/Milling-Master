@@ -26,9 +26,10 @@ class MillingOperatingPointSelectorTest {
         assertEquals(557.042, point.theoreticalResult.rpmExact, 0.01)
         assertEquals(450.0, point.selectedSpindleRpm!!, 0.0)
         assertEquals(67.5, point.feedTargetAtSelectedRpm!!, 0.0001)
-        assertEquals(63.0, point.selectedResult!!.feedMmMin, 0.0)
-        assertEquals(22.619, point.selectedResult.actualCuttingSpeedMMin, 0.01)
-        assertEquals(0.028, point.selectedResult.feedMmMin / (point.selectedResult.rpm * 5), 0.000001)
+        val selected = point.selectedResult!!
+        assertEquals(63.0, selected.feedMmMin, 0.0)
+        assertEquals(22.619, selected.actualCuttingSpeedMMin, 0.01)
+        assertEquals(0.028, selected.feedMmMin / (selected.rpm * 5), 0.000001)
         assertTrue(point.machineLimited)
     }
 
@@ -42,9 +43,10 @@ class MillingOperatingPointSelectorTest {
 
         assertEquals(500.0, point.selectedSpindleRpm!!, 0.0)
         assertEquals(75.0, point.feedTargetAtSelectedRpm!!, 0.0001)
-        assertEquals(63.0, point.selectedResult!!.feedMmMin, 0.0)
-        assertEquals(25.133, point.selectedResult.actualCuttingSpeedMMin, 0.01)
-        assertEquals(0.0252, point.selectedResult.feedMmMin / (point.selectedResult.rpm * 5), 0.000001)
+        val selected = point.selectedResult!!
+        assertEquals(63.0, selected.feedMmMin, 0.0)
+        assertEquals(25.133, selected.actualCuttingSpeedMMin, 0.01)
+        assertEquals(0.0252, selected.feedMmMin / (selected.rpm * 5), 0.000001)
         assertTrue(point.machineLimited)
     }
 
