@@ -66,7 +66,6 @@ fun CalculatorScreen(padding: PaddingValues) {
     var selectedTool by remember { mutableStateOf<ToolEntity?>(null) }
     var diameter by remember { mutableStateOf("16") }
     var coolant by remember { mutableStateOf("Без СОЖ") }
-    var operation by remember { mutableStateOf("Паз на полную ширину") }
 
     val material = selectedMaterial ?: materials.firstOrNull { it.name.contains("медь", true) } ?: materials.firstOrNull()
     val tool = selectedTool ?: tools.firstOrNull { it.toolMaterial.contains("Р6М5", true) } ?: tools.firstOrNull()
@@ -79,7 +78,7 @@ fun CalculatorScreen(padding: PaddingValues) {
         "Воздух" -> 0.95
         else -> 0.85
     }
-    val operationFactor = if (operation == "Паз на полную ширину") 0.70 else 1.0
+    val operationFactor = 0.70 // Conservative default assumes a demanding full-width engagement.
     val recommendedVc = preset?.vc?.times(coolantFactor)
     val recommendedFz = preset?.fzAt16?.times(diameterFactor)?.times(operationFactor)
     val result = if (diameterValue != null && teeth != null && teeth > 0 &&
@@ -139,11 +138,6 @@ fun CalculatorScreen(padding: PaddingValues) {
                         FilterChip(selected = coolant == item, onClick = { coolant = item }, label = { Text(item) })
                     }
                 }
-                Text("Операция", color = CalculatorMuted)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = operation == "Паз на полную ширину", onClick = { operation = "Паз на полную ширину" }, label = { Text("Паз") })
-                    FilterChip(selected = operation == "Фрезерование уступа", onClick = { operation = "Фрезерование уступа" }, label = { Text("Уступ") })
-                }
             }
         }
 
@@ -193,12 +187,12 @@ fun CalculatorScreen(padding: PaddingValues) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Text("КАК РАБОТАЕТ ПОДБОР", color = CalculatorAccent, fontWeight = FontWeight.Bold)
                 Text(
-                    "Vc и fz выбираются автоматически по группе материала, материалу инструмента, диаметру, типу операции и охлаждению. Обороты и минутная подача пересчитываются по геометрии выбранной фрезы.",
+                    "Vc и fz выбираются автоматически по группе материала, материалу инструмента, диаметру и охлаждению. Обороты и минутная подача пересчитываются по геометрии выбранной фрезы.",
                     color = CalculatorMuted,
                     style = MaterialTheme.typography.bodySmall
                 )
                 Text(
-                    "Пока это консервативные стартовые профили, а не паспортные данные производителя. Перед работой сверяй режим с рекомендациями изготовителя фрезы, жёсткостью станка и условиями закрепления. Для полного паза учитывается понижающий коэффициент нагрузки.",
+                    "Пока это консервативные стартовые профили, а не паспортные данные производителя. Перед работой сверяй режим с рекомендациями изготовителя фрезы, жёсткостью станка и условиями закрепления. Для безопасного стартового расчёта заложен понижающий коэффициент подачи, соответствующий тяжёлому режиму полного зацепления.",
                     color = CalculatorMuted,
                     style = MaterialTheme.typography.bodySmall
                 )
