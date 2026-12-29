@@ -50,14 +50,15 @@ class Card86ReferenceTableTest {
             )
         )!!
 
-        // 0.80 * 0.90 * 1.10 * 1.10 * 0.85 * 0.80 = 0.664224
+        // 0.80 * 0.90 * 1.10 * 1.10 * 0.85 * 0.80 = 0.592416
         assertEquals(0.80, result.materialFactor, 0.0)
         assertEquals(0.90, result.toolFactor, 0.0)
         assertEquals(1.10, result.toolLifeFactor, 0.0)
         assertEquals(1.10, result.widthFactor, 0.0)
         assertEquals(0.85, result.surfaceFactor, 0.0)
         assertEquals(0.80, result.coolantFactor, 0.0)
-        assertEquals(68.414? , result.cuttingSpeedMMin, 0.01)
+        assertEquals(61.018848, result.cuttingSpeedMMin, 0.0001)
+        assertEquals(0.37914624, result.cuttingPowerKw, 0.0001)
     }
 
     @Test
