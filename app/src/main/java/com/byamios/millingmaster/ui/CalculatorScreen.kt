@@ -503,7 +503,7 @@ private fun isCarbideCutterMaterial(tool: ToolEntity?): Boolean {
     val value = "${tool?.toolMaterial.orEmpty()} ${tool?.insertGrade.orEmpty()}".lowercase()
     return listOf(
         "твердосплав", "твёрдосплав", "твердый сплав", "твёрдый сплав",
-        "карбид", "пластин", "снп", "смп",
+        "карбид",
         "т5к10", "т15к6", "т14к8", "тт7к12", "тт20к9", "тт8к6", "т30к4", "т5к12в",
         "вк2", "вк4", "вк5м", "вк6", "вк8", "вк10", "вк10-ом", "вк3м", "вк6м", "вк8в"
     ).any { value.contains(it) } ||
@@ -547,7 +547,7 @@ private fun cuttingPreset(material: WorkMaterialEntity, tool: ToolEntity?): Cutt
     val toolMaterialText = "${tool?.toolMaterial.orEmpty()} ${tool?.insertGrade.orEmpty()}".lowercase()
     val carbide = listOf(
         "твердосплав", "твёрдосплав", "твердый сплав", "твёрдый сплав",
-        "карбид", "пластин", "снп", "смп",
+        "карбид",
         "т5к10", "т15к6", "т14к8", "тт7к12", "тт20к9", "т30к4", "т5к12в",
         "вк4", "вк6", "вк8", "вк10", "вк3м", "вк6м", "вк8в"
     ).any { toolMaterialText.contains(it) } ||
