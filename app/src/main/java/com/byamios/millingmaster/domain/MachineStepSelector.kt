@@ -42,12 +42,12 @@ object MachineStepSelector {
 
     fun isFu400R(name: String?, model: String? = null): Boolean {
         val code = normalizedMachineCode(name, model)
-        return code.contains("FU400R") || code.contains("FU400")
+        return code.contains("FU400R")
     }
 
     fun is6T13_29(name: String?, model: String? = null): Boolean {
         val code = normalizedMachineCode(name, model)
-        return code.contains("6T1329") || code.contains("6T13")
+        return code.contains("6T1329")
     }
 
     fun select6T13Rpm(target: Double): Double? =
