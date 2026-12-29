@@ -33,7 +33,7 @@ object MillingCalculator {
         if (!input.radialWidthMm.isFinite() || input.radialWidthMm <= 0.0) return null
 
         val rpmExact = 1000.0 * input.cuttingSpeedMMin / (PI * input.diameterMm)
-        if (!rpmExact.isFinite() || rpmExact > Int.MAX_VALUE) return null
+        if (!rpmExact.isFinite() || rpmExact <= 0.0) return null
         val rpm = rpmExact
         val feed = rpm * input.teeth * input.feedPerToothMm
         val actualVc = PI * input.diameterMm * rpm / 1000.0
