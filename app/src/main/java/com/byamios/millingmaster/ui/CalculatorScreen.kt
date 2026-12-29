@@ -87,6 +87,7 @@ fun CalculatorScreen(padding: PaddingValues) {
     var toothConstruction by remember { mutableStateOf("Не указано") }
     var cuttingPass by remember { mutableStateOf("Черновая") }
     var showAdvancedInputs by remember { mutableStateOf(false) }
+    var showCalculationDetails by remember { mutableStateOf(false) }
     var allowEstimatedProfiles by remember { mutableStateOf(false) }
     var manualMode by remember { mutableStateOf(false) }
     var manualVcText by remember { mutableStateOf("") }
@@ -436,11 +437,11 @@ fun CalculatorScreen(padding: PaddingValues) {
 
     Column(
         modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text("Автоподбор режимов", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            Text("Выбери материал и фрезу — режимы рассчитаются автоматически", color = CalculatorMuted)
+        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text("Режимы резания", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Text("Выбери станок, материал и фрезу", color = CalculatorMuted)
         }
 
         Card(
@@ -448,27 +449,13 @@ fun CalculatorScreen(padding: PaddingValues) {
             colors = CardDefaults.cardColors(containerColor = CalculatorPanel),
             shape = RoundedCornerShape(18.dp)
         ) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
-                Text("СТАНОК", color = CalculatorAccent, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Selector(
                     label = "Станок",
                     selected = machine?.name ?: "Список станков пуст",
                     options = machines.map { it to it.name },
                     onSelect = { selectedMachine = it }
                 )
-                machine?.notes?.takeIf { it.isNotBlank() }?.let {
-                    Text(it, color = CalculatorMuted, style = MaterialTheme.typography.bodySmall)
-                }
-                if (is6T13) {
-                    Text("Ось подачи", color = CalculatorMuted)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("X/Y", "Z").forEach { axis ->
-                            FilterChip(selected = feedAxis == axis, onClick = { feedAxis = axis }, label = { Text(axis) })
-                        }
-                    }
-                    Text("Для Z известен только максимум 530 мм/мин; точные ступени не подтверждены. При выборе Z расчёт подачи блокируется.", color = CalculatorAccent, style = MaterialTheme.typography.bodySmall)
-                }
-                Text("ЧТО ОБРАБАТЫВАЕМ", color = CalculatorAccent, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                 Selector(
                     label = "Материал заготовки",
                     selected = material?.let { listOf(it.name, it.grade).filter(String::isNotBlank).joinToString(" — ") } ?: "Список материалов пуст",
@@ -510,78 +497,125 @@ fun CalculatorScreen(padding: PaddingValues) {
                         table628FzText = ""
                     }
                 )
-                OutlinedTextField(
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        OutlinedTextField(
                     value = diameterText,
                     onValueChange = {
                         diameterInputToolId = tool?.id
                         diameterInput = it.filter { ch -> ch.isDigit() || ch == ',' || ch == '.' }
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Рабочий диаметр резания Dcap, мм") },
-                    supportingText = { Text("Для обычной концевой фрезы обычно равен номинальному диаметру. Для круглых пластин и некоторых торцевых головок используй эффективный диаметр на фактической глубине резания.") },
+                    label = { Text("Диаметр D, мм") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
                 )
-                if (isEndMill) {
-                    Text("Операция", color = CalculatorMuted)
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        listOf("Плоскость / уступ / контур", "Паз", "Вертикальное врезание").forEach { operation ->
-                            FilterChip(
-                                selected = operationType == operation,
-                                onClick = { operationType = operation },
-                                label = { Text(operation) }
-                            )
+                    }
+                    Column(Modifier.weight(1f)) {
+                        OutlinedTextField(
+                    value = teethInput ?: catalogTeeth?.toString().orEmpty(),
+                    onValueChange = {
+                        teethInputToolId = tool?.id
+                        teethInput = it.filter(Char::isDigit)
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Зубья Zc") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                )
+                    }
+                }
+            }
+        }
+
+        Card(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).clickable {
+                if (!advancedInputsRequired) showAdvancedInputs = !showAdvancedInputs
+            },
+            colors = CardDefaults.cardColors(containerColor = CalculatorPanel),
+            shape = RoundedCornerShape(16.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 13.dp),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Дополнительные настройки", fontWeight = FontWeight.SemiBold)
+                    Text(
+                        when {
+                            advancedInputsRequired -> "Обязательны для выбранной справочной таблицы"
+                            advancedInputsVisible -> "Операция, геометрия, тип расчёта и СОЖ"
+                            else -> "Операция, ap/ae, вылет, поправки и ручной режим"
+                        },
+                        color = CalculatorMuted,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+                Text(
+                    when {
+                        advancedInputsRequired -> "ОБЯЗАТЕЛЬНО"
+                        advancedInputsVisible -> "Скрыть"
+                        else -> "Показать"
+                    },
+                    color = CalculatorAccent,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+
+        if (advancedInputsVisible) {
+            Card(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                colors = CardDefaults.cardColors(containerColor = CalculatorPanel),
+                shape = RoundedCornerShape(18.dp)
+            ) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    machine?.notes?.takeIf { it.isNotBlank() }?.let {
+                    Text(it, color = CalculatorMuted, style = MaterialTheme.typography.bodySmall)
+                }
+                    if (is6T13) {
+                    Text("Ось подачи", color = CalculatorMuted)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("X/Y", "Z").forEach { axis ->
+                            FilterChip(selected = feedAxis == axis, onClick = { feedAxis = axis }, label = { Text(axis) })
                         }
                     }
-                    if (!advancedInputsRequired) {
-                        FilterChip(
-                            selected = showAdvancedInputs,
-                            onClick = { showAdvancedInputs = !showAdvancedInputs },
-                            label = {
-                                Text(
-                                    if (showAdvancedInputs) "Скрыть дополнительные параметры"
-                                    else "Дополнительные параметры: ap, ae, L и поправки"
-                                )
-                            }
-                        )
-                    } else {
-                        Text(
-                            "Для выбранной справочной таблицы дополнительные параметры обязательны.",
-                            color = CalculatorMuted,
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
+                    Text("Для Z известен только максимум 530 мм/мин; точные ступени не подтверждены. При выборе Z расчёт подачи блокируется.", color = CalculatorAccent, style = MaterialTheme.typography.bodySmall)
+                }
+                    if (isEndMill) {
+                    Selector(
+                        label = "Операция",
+                        selected = operationType,
+                        options = listOf(
+                            "Плоскость / уступ / контур",
+                            "Паз",
+                            "Вертикальное врезание"
+                        ).map { it to it },
+                        onSelect = { operationType = it }
+                    )
                     if (advancedInputsVisible) {
-                        Text("Характер обработки", color = CalculatorMuted)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf("Черновая", "Чистовая").forEach { pass ->
-                                FilterChip(
-                                    selected = cuttingPass == pass,
-                                    onClick = { cuttingPass = pass },
-                                    label = { Text(pass) }
-                                )
-                            }
-                        }
-                        Text("Направление фрезерования", color = CalculatorMuted)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf("Не задано", "Попутное", "Встречное").forEach { direction ->
-                                FilterChip(
-                                    selected = millingDirection == direction,
-                                    onClick = { millingDirection = direction },
-                                    label = { Text(direction) }
-                                )
-                            }
-                        }
-                        Text("Конструкция зубьев", color = CalculatorMuted)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf("Не указано", "Крупные", "Мелкие").forEach { construction ->
-                                FilterChip(
-                                    selected = toothConstruction == construction,
-                                    onClick = { toothConstruction = construction },
-                                    label = { Text(construction) }
-                                )
-                            }
-                        }
+                        Selector(
+                            label = "Обработка",
+                            selected = cuttingPass,
+                            options = listOf("Черновая", "Чистовая").map { it to it },
+                            onSelect = { cuttingPass = it }
+                        )
+                        Selector(
+                            label = "Направление",
+                            selected = millingDirection,
+                            options = listOf("Не задано", "Попутное", "Встречное").map { it to it },
+                            onSelect = { millingDirection = it }
+                        )
+                        Selector(
+                            label = "Конструкция зубьев",
+                            selected = toothConstruction,
+                            options = listOf("Не указано", "Крупные", "Мелкие").map { it to it },
+                            onSelect = { toothConstruction = it }
+                        )
                         OutlinedTextField(
                             value = axialDepthText,
                             onValueChange = { axialDepthText = it.filter { ch -> ch.isDigit() || ch == ',' || ch == '.' } },
@@ -726,19 +760,7 @@ fun CalculatorScreen(padding: PaddingValues) {
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
-                OutlinedTextField(
-                    value = teethInput ?: catalogTeeth?.toString().orEmpty(),
-                    onValueChange = {
-                        teethInputToolId = tool?.id
-                        teethInput = it.filter(Char::isDigit)
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Эффективное число зубьев Zc") },
-                    supportingText = { Text("Для концевой фрезы — число режущих зубьев. Для головки со сменными пластинами — эффективное число зубьев в работе, а не автоматически общее количество пластин.") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
-                )
-                Text("Охлаждение", color = CalculatorMuted)
+                    Text("Охлаждение", color = CalculatorMuted, style = MaterialTheme.typography.labelMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("Без СОЖ", "СОЖ", "Воздух").forEach { item ->
                         FilterChip(selected = coolant == item, onClick = { coolant = item }, label = { Text(item) })
@@ -746,14 +768,15 @@ fun CalculatorScreen(padding: PaddingValues) {
                 }
                 Text(
                     when {
-                        table628Mode -> "Таблица 6.28 рассчитывается только при выборе СОЖ."
-                        allowEstimatedProfiles -> "В предварительном режиме коэффициент СОЖ пока не подключён: переключатель не меняет Vc и fz."
-                        manualMode -> "В ручном режиме СОЖ не корректирует введённые Vc/fz. Учитывай условия из паспорта инструмента."
-                        else -> "Охлаждение влияет на расчёт только там, где для выбранной справочной таблицы подключён отдельный коэффициент."
+                        table628Mode -> "Для таблицы 6.28 требуется СОЖ."
+                        allowEstimatedProfiles -> "В оценочном режиме СОЖ не меняет Vc/fz."
+                        manualMode -> "В ручном режиме Vc/fz не корректируются."
+                        else -> "Учитывай рекомендации изготовителя инструмента."
                     },
                     color = CalculatorMuted,
                     style = MaterialTheme.typography.bodySmall
                 )
+                }
             }
         }
 
@@ -763,61 +786,115 @@ fun CalculatorScreen(padding: PaddingValues) {
                 colors = CardDefaults.cardColors(containerColor = CalculatorPanel),
                 shape = RoundedCornerShape(18.dp)
             ) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
                         when {
-                            manualMode -> "РУЧНЫЕ Vc/fz • РАСЧЁТ КИНЕМАТИКИ"
-                            table628Mode -> "СКОРОСТЬ Vc ПО ТАБЛИЦЕ 6.28 • fz ВВЕДЕНА ВРУЧНУЮ"
-                            referenceFz != null -> "ТАБЛИЧНАЯ ПОДАЧА fz • СКОРОСТЬ Vc ОЦЕНОЧНАЯ"
-                            else -> "ОЦЕНОЧНЫЙ СТАРТОВЫЙ РЕЖИМ"
+                            manualMode -> "РУЧНЫЕ ДАННЫЕ"
+                            table628Mode -> "ТАБЛИЦА 6.28"
+                            referenceFz != null -> "ТАБЛИЧНАЯ ПОДАЧА • ОЦЕНОЧНАЯ СКОРОСТЬ"
+                            else -> "ПРЕДВАРИТЕЛЬНАЯ ОЦЕНКА"
                         },
                         color = if (manualMode && (isFu400R || is6T13)) CalculatorGreen else CalculatorAccent,
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold
                     )
-                    ResultLine("Обороты шпинделя", "${selectedRpmStep?.formatMachineStep()} об/мин", true)
-                    ResultLine("Минутная подача", "${result.feedMmMin.formatNumber()} мм/мин", true)
-                    ResultLine("Скорость резания Vc", "${recommendedVc.formatNumber()} м/мин")
-                    ResultLine(
-                        when {
-                            manualMode -> "Подача на зуб fz (ручной ввод)"
-                            table628Mode -> "Подача на зуб fz (таблица 6.25 / паспорт)"
-                            referenceFz != null -> "Подача на зуб fz (таблица $referenceTable)"
-                            else -> "Подача на зуб fz (оценка)"
-                        },
-                        "${recommendedFz.formatNumber()} мм/зуб"
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("ОБОРОТЫ", color = CalculatorMuted, style = MaterialTheme.typography.labelSmall)
+                            Text(
+                                "${selectedRpmStep?.formatMachineStep()}",
+                                style = MaterialTheme.typography.headlineMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
+                            Text("об/мин", color = CalculatorMuted, style = MaterialTheme.typography.bodySmall)
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text("ПОДАЧА", color = CalculatorMuted, style = MaterialTheme.typography.labelSmall)
+                            Text(
+                                "${result.feedMmMin.formatNumber()}",
+                                style = MaterialTheme.typography.headlineMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = CalculatorGreen
+                            )
+                            Text("мм/мин", color = CalculatorMuted, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    Text(
+                        "Фактическая Vc: ${result.actualCuttingSpeedMMin.formatNumber()} м/мин  •  fz: ${(result.feedMmMin / ((selectedRpmStep ?: 1.0) * (effectiveTeeth ?: 1))).formatNumber()} мм/зуб",
+                        color = CalculatorMuted,
+                        style = MaterialTheme.typography.bodySmall
                     )
-                    ResultLine("Охлаждение", coolant)
-                    ResultLine("Эффективное число зубьев Zc", "${effectiveTeeth} шт.")
-                    ResultLine("Фактическая скорость резания", "${result.actualCuttingSpeedMMin.formatNumber()} м/мин")
-                    ResultLine("Фактическая подача на зуб", "${(result.feedMmMin / ((selectedRpmStep ?: 1.0) * (effectiveTeeth ?: 1))).formatNumber()} мм/зуб")
                     if (machineLimited) {
                         Text(
-                            "Режим скорректирован под доступные настройки станка: выбранные обороты и подача не превышают расчётные значения.",
+                            "Обороты и/или подача снижены до доступных ступеней станка.",
                             color = CalculatorAccent,
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
-                    when {
-                        manualMode -> Text("Источник значений: ручной ввод пользователя/каталога изготовителя.", color = CalculatorMuted, style = MaterialTheme.typography.bodySmall)
-                        table628Mode -> Text("Источник Vc: Косовский, «Справочник фрезеровщика», 2001, таблица 6.28; fz — ручной ввод по таблице 6.25 или паспорту.", color = CalculatorMuted, style = MaterialTheme.typography.bodySmall)
-                        else -> preset?.sourceLabel?.let { Text(it, color = CalculatorMuted, style = MaterialTheme.typography.bodySmall) }
-                    }
-                    if (referenceFz != null && !manualMode) {
+                    if (!manualMode) {
                         Text(
-                            "Базовая fz взята из таблицы $referenceTable Косовского (2001) по ap×ae и диаметру. Затем применены поправки: вылет L/D, крупные/мелкие зубья и паз. Минимальный fz: 0,02 мм/зуб для HSS и 0,03 мм/зуб для твёрдого сплава.",
-                            color = CalculatorMuted,
+                            "Предварительный режим. Это не паспортная рекомендация изготовителя.",
+                            color = CalculatorAccent,
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
-                    if (!manualMode) {
-                        preset?.note?.let { Text(it, color = CalculatorMuted, style = MaterialTheme.typography.bodySmall) }
-                        Text("Vc в обычном режиме остаётся оценочной; таблица 6.28 подключена отдельно для стандартных HSS-концевых фрез по конструкционной стали. Табличная fz реализована для чугуна (6.24, HSS/твёрдый сплав) и алюминиевых сплавов (6.26, HSS). Для меди и алюминия нормативные карты 86/87 пока не подключены. СОЖ не даёт универсальной поправки: в карте 86 для HSS-концевых фрез по медным/алюминиевым сплавам коэффициент составляет 1,00 с охлаждением и 0,80 без него, но он не накладывается на оценочные значения до подключения самой карты. Для таблицы 6.28 охлаждение обязательно.", color = CalculatorMuted, style = MaterialTheme.typography.bodySmall)
-                    } else {
-                        Text("Ручные Vc/fz использованы без дополнительной коррекции по справочнику. Сверь значения с каталогом инструмента, твёрдостью материала, жёсткостью закрепления и допустимой мощностью станка.", color = CalculatorAccent, style = MaterialTheme.typography.bodySmall)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().clickable { showCalculationDetails = !showCalculationDetails }.padding(vertical = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("Подробности расчёта", fontWeight = FontWeight.SemiBold)
+                        Text(if (showCalculationDetails) "Скрыть" else "Показать", color = CalculatorAccent)
                     }
-                    if (!isFu400R && !is6T13) {
-                        Text("Для этого станка в приложении нет подтверждённых ступеней оборотов и подачи. Значения выше — расчётные цели, проверь их по паспорту станка.", color = CalculatorAccent, style = MaterialTheme.typography.bodySmall)
+                    if (showCalculationDetails) {
+                        ResultLine("Скорость резания Vc", "${recommendedVc.formatNumber()} м/мин")
+                        ResultLine(
+                            when {
+                                manualMode -> "Подача на зуб fz (ручной ввод)"
+                                table628Mode -> "Подача на зуб fz (таблица 6.25 / паспорт)"
+                                referenceFz != null -> "Подача на зуб fz (таблица $referenceTable)"
+                                else -> "Подача на зуб fz (оценка)"
+                            },
+                            "${recommendedFz.formatNumber()} мм/зуб"
+                        )
+                        ResultLine("Охлаждение", coolant)
+                        ResultLine("Эффективное число зубьев Zc", "${effectiveTeeth} шт.")
+                        when {
+                            manualMode -> Text("Источник: ручной ввод по паспорту/каталогу инструмента.", color = CalculatorMuted, style = MaterialTheme.typography.bodySmall)
+                            table628Mode -> Text("Источник Vc: Косовский, «Справочник фрезеровщика», 2001, таблица 6.28; fz — ручной ввод по таблице 6.25 или паспорту.", color = CalculatorMuted, style = MaterialTheme.typography.bodySmall)
+                            else -> preset?.sourceLabel?.let { Text(it, color = CalculatorMuted, style = MaterialTheme.typography.bodySmall) }
+                        }
+                        if (referenceFz != null && !manualMode) {
+                            Text(
+                                "fz взята из таблицы $referenceTable по ap×ae и диаметру; применены поправки по L/D, конструкции зубьев и пазу.",
+                                color = CalculatorMuted,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                        if (!manualMode) {
+                            preset?.note?.let { Text(it, color = CalculatorMuted, style = MaterialTheme.typography.bodySmall) }
+                            Text(
+                                "Для меди и части типов фрез режим пока оценочный. Приложение не проверяет мощность, момент, силу резания и допустимый вылет. Сверяй данные с изготовителем инструмента и технологией.",
+                                color = CalculatorMuted,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        } else {
+                            Text(
+                                "Ручные Vc/fz использованы без дополнительной коррекции. Сверь значения с каталогом инструмента, материалом и возможностями станка.",
+                                color = CalculatorAccent,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                        if (!isFu400R && !is6T13) {
+                            Text(
+                                "Для этого станка не подтверждены ступени оборотов и подачи. Проверь расчётные цели по паспорту станка.",
+                                color = CalculatorAccent,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
                     }
                 }
             }
@@ -829,36 +906,17 @@ fun CalculatorScreen(padding: PaddingValues) {
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Text(
-                        if (belowMachineMinimum) "НЕТ ПОДХОДЯЩЕЙ СТУПЕНИ СТАНКА" else "РАСЧЁТ НЕ ВЫПОЛНЕН",
+                        if (belowMachineMinimum) "НЕТ ПОДХОДЯЩЕЙ СТУПЕНИ СТАНКА" else "РАСЧЁТ ПОКА НЕ ГОТОВ",
                         color = CalculatorAccent,
                         fontWeight = FontWeight.Bold
                     )
-                    Text(calculationIssue ?: "Неизвестная причина отсутствия результата. Проверь выбранные данные.", color = CalculatorMuted)
+                    Text(calculationIssue ?: "Проверь выбранные данные и дополнительные настройки.", color = CalculatorMuted)
                 }
-            }
-        }
-
-        Card(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            colors = CardDefaults.cardColors(containerColor = CalculatorPanel),
-            shape = RoundedCornerShape(18.dp)
-        ) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                Text("КАК РАБОТАЕТ ПОДБОР", color = CalculatorAccent, fontWeight = FontWeight.Bold)
-                Text(
-                    "Vc и fz выбираются как предварительные оценки по распознанной группе материала и типу инструмента. После выбора доступных оборотов подача пересчитывается по фактическим оборотам, числу зубьев и fz.",
-                    color = CalculatorMuted,
-                    style = MaterialTheme.typography.bodySmall
-                )
-                Text(
-                    "Табличная подача fz реализована для концевых фрез по чугуну (6.24, HSS и твёрдый сплав) и для HSS-концевых фрез по алюминию (6.26). Таблица 6.23 ограничивает ap×ae для конструкционных сталей и чугунов, а также для алюминиевых сплавов при HSS-фрезах. Таблица 6.25 по сталям HB 179–229 и карта 6.27 для вертикального врезания пока не подключены. Карты 86/87 для меди и алюминия, нержавеющие стали, дисковые и торцевые фрезы ещё не оцифрованы. Для них оценочный подбор можно включить вручную. Поправка по СОЖ из карты 86 (1,00 с охлаждением / 0,80 без охлаждения) будет применяться только после подключения исходной карты; она не подмешивается к оценочным Vc. Перед работой сверяй режим с каталогом изготовителя, жёсткостью станка и закреплением.",
-                    color = CalculatorMuted,
-                    style = MaterialTheme.typography.bodySmall
-                )
             }
         }
         Spacer(Modifier.height(8.dp))
     }
+
 }
 
 private fun isStandardHssCutterMaterial(tool: ToolEntity?): Boolean {
