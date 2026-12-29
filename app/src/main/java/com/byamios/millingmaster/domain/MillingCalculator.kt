@@ -10,17 +10,14 @@ data class MillingInput(
     val diameterMm: Double,
     val effectiveTeeth: Int,
     val cuttingSpeedMMin: Double,
-    val feedPerToothMm: Double,
-    val axialDepthMm: Double,
-    val radialWidthMm: Double
+    val feedPerToothMm: Double
 )
 
 data class MillingResult(
     val rpmExact: Double,
     val rpm: Double,
     val actualCuttingSpeedMMin: Double,
-    val feedMmMin: Double,
-    val theoreticalRemovalMm3Min: Double
+    val feedMmMin: Double
 )
 
 object MillingCalculator {
@@ -29,17 +26,12 @@ object MillingCalculator {
         if (input.effectiveTeeth <= 0) return null
         if (!input.cuttingSpeedMMin.isFinite() || input.cuttingSpeedMMin <= 0.0) return null
         if (!input.feedPerToothMm.isFinite() || input.feedPerToothMm <= 0.0) return null
-        if (!input.axialDepthMm.isFinite() || input.axialDepthMm <= 0.0) return null
-        if (!input.radialWidthMm.isFinite() || input.radialWidthMm <= 0.0) return null
-
         val rpmExact = 1000.0 * input.cuttingSpeedMMin / (PI * input.diameterMm)
         if (!rpmExact.isFinite() || rpmExact <= 0.0) return null
         val rpm = rpmExact
         val feed = rpm * input.effectiveTeeth * input.feedPerToothMm
         val actualVc = PI * input.diameterMm * rpm / 1000.0
-        val removal = input.radialWidthMm * input.axialDepthMm * feed
-
-        if (!feed.isFinite() || !actualVc.isFinite() || !removal.isFinite()) return null
-        return MillingResult(rpmExact, rpm, actualVc, feed, removal)
+        if (!feed.isFinite() || !actualVc.isFinite()) return null
+        return MillingResult(rpmExact, rpm, actualVc, feed)
     }
 }
