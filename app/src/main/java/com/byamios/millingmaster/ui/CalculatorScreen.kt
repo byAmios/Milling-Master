@@ -206,12 +206,12 @@ fun CalculatorScreen(padding: PaddingValues) {
         else -> null
     }
 
-    // Speed Vc is still an estimate for the table 6.26 combination.
-    // The base fz comes from the handbook cell and is multiplied by the
-    // separately documented L/D, tooth-construction and slot factors.
-    val recommendedVc = if (referenceFz != null || allowEstimatedProfiles) preset?.vc else null
+    // Vc has not yet been transcribed from handbook tables 6.28–6.32.
+    // A reference fz alone is not enough to call the whole mode tabulated:
+    // the user must explicitly enable the estimate before Vc can be used.
+    val recommendedVc = if (allowEstimatedProfiles) preset?.vc else null
     // Family-level estimates are shown only after explicit user opt-in.
-    // Do not silently add handbook correction factors to a non-tabulated guess.
+    // For table 6.26, the feed remains table-based even when Vc is estimated.
     val estimatedFz = if (allowEstimatedProfiles) preset?.baseFz else null
     val recommendedFz = referenceFz ?: estimatedFz
 
@@ -308,7 +308,10 @@ fun CalculatorScreen(padding: PaddingValues) {
         referenceTable == null && !allowEstimatedProfiles ->
             "Для этой комбинации пока нет полностью оцифрованной таблицы. Сталь HB 179–229 имеет отдельную таблицу 6.25, но она ещё не подключена. Включи оценочный профиль только если согласен на приблизительные Vc и fz."
         preset == null -> "Не удалось определить профиль. Проверь материал заготовки и точную марку режущей части."
-        recommendedVc == null || !recommendedVc.isFinite() || recommendedVc <= 0.0 -> "Не удалось определить скорость резания для выбранного материала."
+        recommendedVc == null || !recommendedVc.isFinite() || recommendedVc <= 0.0 ->
+            if (referenceFz != null)
+                "Подача fz рассчитана по таблице 6.26, но скорость Vc ещё не взята из таблиц 6.28–6.32. Включи оценочный профиль, чтобы использовать предварительную скорость."
+            else "Не удалось определить скорость резания для выбранного материала."
         recommendedFz == null || !recommendedFz.isFinite() || recommendedFz <= 0.0 ->
             if (referenceTable == null && !allowEstimatedProfiles)
                 "Для этой комбинации пока нет оцифрованной таблицы. Включи оценочный профиль только если осознанно согласен на приблизительные Vc и fz."
@@ -468,12 +471,12 @@ fun CalculatorScreen(padding: PaddingValues) {
                         selected = allowEstimatedProfiles,
                         onClick = { allowEstimatedProfiles = !allowEstimatedProfiles },
                         label = {
-                            Text(if (allowEstimatedProfiles) "Оценки разрешены — Vc/fz приблизительные" else "Только подтверждённые справочные таблицы")
+                            Text(if (allowEstimatedProfiles) "Оценочный Vc разрешён; fz — по таблице 6.26, если применима" else "Расчёт только по подключённым справочным данным")
                         }
                     )
                     if (allowEstimatedProfiles) {
                         Text(
-                            "Включён приблизительный профиль. Он не заменяет таблицу изготовителя и может не учитывать марку сплава, твёрдость, стойкость, геометрию и жёсткость системы.",
+                            "Скорость Vc берётся из предварительной оценки приложения, поскольку таблицы 6.28–6.32 пока не перенесены. Для HSS-концевой фрезы по алюминиевому сплаву fz остаётся табличной из 6.26; в остальных случаях fz тоже оценочная. Это не заменяет каталог изготовителя.",
                             color = CalculatorAccent,
                             style = MaterialTheme.typography.bodySmall
                         )
@@ -537,13 +540,13 @@ fun CalculatorScreen(padding: PaddingValues) {
                     Text(preset.sourceLabel, color = CalculatorMuted, style = MaterialTheme.typography.bodySmall)
                     if (referenceFz != null) {
                         Text(
-                            "Базовая fz взята из таблицы 6.26 Косовского (2001) по ap×ae и диаметру. Затем применены отдельные коэффициенты: вылет L/D, крупные/мелкие зубья и паз (таблица поправок к 6.24).",
+                            "Базовая fz взята из таблицы 6.26 Косовского (2001) по ap×ae и диаметру. Затем применены поправки из блока к таблице 6.24: вылет L/D, крупные/мелкие зубья и паз. Соблюдён минимальный fz для HSS 0,02 мм/зуб.",
                             color = CalculatorMuted,
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
                     Text(preset.note, color = CalculatorMuted, style = MaterialTheme.typography.bodySmall)
-                    Text("Vc в текущей версии остаётся оценочной скоростью. Табличная fz подключена только для HSS-концевых фрез по алюминиевым сплавам (6.26), с поправками по вылету, конструкции зубьев и пазу. Для чугуна, сталей, меди, других типов фрез и чистовой обработки точные таблицы ещё не подключены; оценку можно включить вручную. Универсальная поправка СОЖ не применяется.", color = CalculatorMuted, style = MaterialTheme.typography.bodySmall)
+                    Text("Vc в текущей версии всегда оценочная: таблицы 6.28–6.32 ещё не подключены, поэтому расчёт доступен только после явного включения оценки. Табличная fz реализована только для HSS-концевых фрез по алюминиевым сплавам (6.26), с поправками по L/D, конструкции зубьев и пазу. Для чугуна, сталей, меди, других типов фрез и чистовой обработки справочные таблицы ещё не подключены. Универсальная поправка СОЖ не применяется.", color = CalculatorMuted, style = MaterialTheme.typography.bodySmall)
                     if (!isFu400R && !is6T13) {
                         Text("Для этого станка в приложении нет подтверждённых ступеней оборотов и подачи. Значения выше — расчётные цели, проверь их по паспорту станка.", color = CalculatorAccent, style = MaterialTheme.typography.bodySmall)
                     }
