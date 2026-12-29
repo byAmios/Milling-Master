@@ -73,6 +73,7 @@ fun CalculatorScreen(padding: PaddingValues) {
     var selectedTool by remember { mutableStateOf<ToolEntity?>(null) }
     var diameter by remember { mutableStateOf("16") }
     var teethInput by remember { mutableStateOf<String?>(null) }
+    var teethInputToolId by remember { mutableStateOf<Long?>(null) }
     var coolant by remember { mutableStateOf("Без СОЖ") }
 
     // Resolve selected records against the live database lists: a deleted item
@@ -90,13 +91,12 @@ fun CalculatorScreen(padding: PaddingValues) {
     val catalogTeeth = tool?.cuttingEdges ?: tool?.insertCount
     // null means "use the catalogue value"; an empty string is a deliberate
     // temporary blank while the user edits the field and must not silently restore it.
-    val teeth = if (teethInput == null) catalogTeeth else teethInput?.toIntOrNull()
+    val activeTeethInput = teethInput.takeIf { teethInputToolId == tool?.id }
+    val teeth = if (activeTeethInput == null) catalogTeeth else activeTeethInput.toIntOrNull()
     val preset = material?.let { cuttingPreset(it, tool) }
     val diameterFactor = diameterValue?.let { sqrt(it / 16.0).coerceIn(0.5, 1.5) } ?: 1.0
-    // Conservative heuristic correction for the selected cooling method.
-    // It is applied to both cutting speed and chip load so the choice affects
-    // spindle speed as well as table feed. These are starting-point factors,
-    // not manufacturer catalogue values.
+    // Conservative, application-defined correction to cutting speed only.
+    // It is not a universal coolant rule or a manufacturer catalogue value.
     val coolantFactor = when (coolant) {
         "СОЖ" -> 1.00
         "Воздух" -> 0.95
@@ -212,6 +212,7 @@ fun CalculatorScreen(padding: PaddingValues) {
                     onSelect = {
                         selectedTool = it
                         teethInput = null
+                        teethInputToolId = it.id
                     }
                 )
                 OutlinedTextField(
@@ -224,7 +225,10 @@ fun CalculatorScreen(padding: PaddingValues) {
                 )
                 OutlinedTextField(
                     value = teethInput ?: catalogTeeth?.toString().orEmpty(),
-                    onValueChange = { teethInput = it.filter(Char::isDigit) },
+                    onValueChange = {
+                        teethInputToolId = tool?.id
+                        teethInput = it.filter(Char::isDigit)
+                    },
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text("Количество зубьев фрезы") },
                     supportingText = { Text("Для концевой фрезы укажи число режущих зубьев. Значение из карточки инструмента можно изменить.") },
