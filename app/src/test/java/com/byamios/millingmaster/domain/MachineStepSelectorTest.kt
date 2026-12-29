@@ -46,6 +46,26 @@ class MachineStepSelectorTest {
     }
 
     @Test
+    fun containsAllConfirmedGearboxStepsInOrder() {
+        assertEquals(
+            listOf(28.0, 35.5, 45.0, 56.0, 71.0, 90.0, 112.0, 140.0, 180.0, 224.0, 280.0, 355.0, 450.0, 560.0, 710.0, 900.0, 1120.0, 1400.0),
+            MachineStepSelector.fu400RpmSteps
+        )
+        assertEquals(
+            listOf(16.0, 20.0, 25.0, 31.5, 40.0, 50.0, 63.0, 80.0, 100.0, 125.0, 160.0, 200.0, 250.0, 315.0, 400.0, 500.0, 630.0, 800.0),
+            MachineStepSelector.fu400FeedSteps
+        )
+        assertEquals(
+            listOf(31.5, 40.0, 50.0, 63.0, 80.0, 100.0, 125.0, 160.0, 200.0, 250.0, 315.0, 400.0, 500.0, 630.0, 800.0, 1000.0, 1250.0, 1600.0),
+            MachineStepSelector.machine6T13RpmSteps
+        )
+        assertEquals(
+            listOf(12.5, 16.0, 20.0, 25.0, 31.5, 40.0, 50.0, 63.0, 80.0, 100.0, 125.0, 160.0, 200.0, 250.0, 315.0, 400.0, 500.0, 630.0, 800.0, 1000.0, 1250.0, 1600.0),
+            MachineStepSelector.machine6T13FeedSteps
+        )
+    }
+
+    @Test
     fun recognizesMachineNamesInLatinAndCyrillicVariants() {
         assertEquals(true, MachineStepSelector.isFu400R("FU 400 R"))
         assertEquals(true, MachineStepSelector.isFu400R("ФУ-400 Р"))
