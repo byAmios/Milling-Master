@@ -74,14 +74,21 @@ fun CalculatorScreen(padding: PaddingValues) {
         ae != null && ae > 0.0
 
     val result = if (valid) {
-        val rpmExact = 1000.0 * vc!! / (PI * d!!)
+        val diameterValue = d!!
+        val toothCount = z!!
+        val speedValue = vc!!
+        val feedPerToothValue = fz!!
+        val depthValue = ap!!
+        val widthValue = ae!!
+        val rpmExact = 1000.0 * speedValue / (PI * diameterValue)
         val rpm = rpmExact.roundToInt().coerceAtLeast(1)
+        val feed = rpm * toothCount * feedPerToothValue
         MillingResult(
             rpmExact = rpmExact,
             rpm = rpm,
-            actualVc = PI * d * rpm / 1000.0,
-            feed = rpm * z!! * fz!!,
-            metalRemovalRate = ae!! * ap!! * rpm * z * fz
+            actualVc = PI * diameterValue * rpm / 1000.0,
+            feed = feed,
+            metalRemovalRate = widthValue * depthValue * feed
         )
     } else null
 
