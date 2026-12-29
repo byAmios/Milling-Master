@@ -39,8 +39,12 @@ object MillingReferenceTables {
     )
 
     /**
-     * Returns the reference fz in mm/tooth, or null outside the table domain.
-     * Interpolation is not used: a conservative tabulated cell is selected.
+     * Returns a tabulated fz in mm/tooth, or null outside the table domain.
+     *
+     * Exact area rows use their exact cell. Between area rows, the lower
+     * feed of the two neighboring cells is used. Between diameter columns,
+     * the lower-diameter column is selected. No extrapolation or interpolation
+     * is performed.
      */
     fun aluminiumHssEndMillFeedPerTooth(
         diameterMm: Double,
@@ -49,11 +53,19 @@ object MillingReferenceTables {
         if (!diameterMm.isFinite() || diameterMm < aluminiumDiameters.first() ||
             diameterMm > aluminiumDiameters.last()
         ) return null
-        if (!areaProductMm2.isFinite() || areaProductMm2 <= 0.0) return null
+        if (!areaProductMm2.isFinite() ||
+            areaProductMm2 < aluminiumHssFeedRows.first().areaProductMm2 ||
+            areaProductMm2 > aluminiumHssFeedRows.last().areaProductMm2
+        ) return null
 
         val diameterIndex = aluminiumDiameters.indexOfLast { it <= diameterMm }
-        val row = aluminiumHssFeedRows.firstOrNull { it.areaProductMm2 >= areaProductMm2 }
-            ?: return null
-        return row.feedsByDiameter.getOrNull(diameterIndex)
+        val exactRow = aluminiumHssFeedRows.firstOrNull { it.areaProductMm2 == areaProductMm2 }
+        if (exactRow != null) return exactRow.feedsByDiameter.getOrNull(diameterIndex)
+
+        val lowerRow = aluminiumHssFeedRows.lastOrNull { it.areaProductMm2 < areaProductMm2 }
+        val upperRow = aluminiumHssFeedRows.firstOrNull { it.areaProductMm2 > areaProductMm2 }
+        val lowerFeed = lowerRow?.feedsByDiameter?.getOrNull(diameterIndex)
+        val upperFeed = upperRow?.feedsByDiameter?.getOrNull(diameterIndex)
+        return listOfNotNull(lowerFeed, upperFeed).minOrNull()
     }
 }
