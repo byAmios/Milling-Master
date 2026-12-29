@@ -180,6 +180,60 @@ class MillingReferenceTablesTest {
     }
 
     @Test
+    fun looksUpHssStructuralSteelSpeedFromTable628Conservatively() {
+        assertEquals(
+            54.0,
+            MillingReferenceTables.hssEndMillStructuralSteelBaseVc(0.10, 0.02)!!,
+            0.0001
+        )
+        assertEquals(
+            30.0,
+            MillingReferenceTables.hssEndMillStructuralSteelBaseVc(0.30, 0.05)!!,
+            0.0001
+        )
+        assertNull(MillingReferenceTables.hssEndMillStructuralSteelBaseVc(0.05, 0.04))
+        assertNull(MillingReferenceTables.hssEndMillStructuralSteelBaseVc(1.1, 0.10))
+        assertNull(MillingReferenceTables.hssEndMillStructuralSteelBaseVc(0.5, 0.30))
+    }
+
+    @Test
+    fun appliesTable628SteelGroupHardnessCrustDiameterAndToolLifeFactors() {
+        assertEquals(
+            90.0,
+            MillingReferenceTables.correctHssStructuralSteelVc(
+                baseVc = 100.0,
+                steelGroupFactor = 1.0,
+                hardnessHB = 207,
+                surfaceHasCrust = false,
+                cutterDiameterMm = 16.0,
+                toolLifeMinutes = 60
+            )!!,
+            0.0001
+        )
+        assertEquals(
+            21.15072,
+            MillingReferenceTables.correctHssStructuralSteelVc(
+                baseVc = 54.0,
+                steelGroupFactor = 0.8,
+                hardnessHB = 207,
+                surfaceHasCrust = true,
+                cutterDiameterMm = 5.0,
+                toolLifeMinutes = 100
+            )!!,
+            0.0001
+        )
+        assertNull(MillingReferenceTables.correctHssStructuralSteelVc(
+            50.0, 1.0, 100, false, 16.0, 60
+        ))
+        assertNull(MillingReferenceTables.correctHssStructuralSteelVc(
+            50.0, 1.0, 207, false, 40.0, 60
+        ))
+        assertNull(MillingReferenceTables.correctHssStructuralSteelVc(
+            50.0, 1.0, 207, false, 16.0, 45
+        ))
+    }
+
+    @Test
     fun returnsNullOutsideReferenceTableDomain() {
         assertNull(MillingReferenceTables.aluminiumHssEndMillFeedPerTooth(7.0, 10.0))
         assertNull(MillingReferenceTables.aluminiumHssEndMillFeedPerTooth(16.0, 4.0))
