@@ -30,21 +30,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import java.util.Locale
-import kotlin.math.PI
-import kotlin.math.roundToInt
+import com.byamios.millingmaster.domain.MillingCalculator
+import com.byamios.millingmaster.domain.MillingInput
 
 private val CalculatorPanel = Color(0xFF1B2228)
 private val CalculatorAccent = Color(0xFFFF9B42)
 private val CalculatorMuted = Color(0xFF9AA7B1)
 private val CalculatorGreen = Color(0xFF74C0A8)
-
-private data class MillingResult(
-    val rpmExact: Double,
-    val rpm: Int,
-    val actualVc: Double,
-    val feed: Double,
-    val metalRemovalRate: Double
-)
 
 @Composable
 fun CalculatorScreen(padding: PaddingValues) {
@@ -66,29 +58,18 @@ fun CalculatorScreen(padding: PaddingValues) {
     val ap = axialDepth.toNumber()
     val ae = radialWidth.toNumber()
 
-    val valid = d != null && d > 0.0 &&
-        z != null && z > 0.0 &&
-        vc != null && vc > 0.0 &&
-        fz != null && fz > 0.0 &&
-        ap != null && ap > 0.0 &&
-        ae != null && ae > 0.0
-
-    val result = if (valid) {
-        val diameterValue = d!!
-        val toothCount = z!!
-        val speedValue = vc!!
-        val feedPerToothValue = fz!!
-        val depthValue = ap!!
-        val widthValue = ae!!
-        val rpmExact = 1000.0 * speedValue / (PI * diameterValue)
-        val rpm = rpmExact.roundToInt().coerceAtLeast(1)
-        val feed = rpm * toothCount * feedPerToothValue
-        MillingResult(
-            rpmExact = rpmExact,
-            rpm = rpm,
-            actualVc = PI * diameterValue * rpm / 1000.0,
-            feed = feed,
-            metalRemovalRate = widthValue * depthValue * feed
+    val result = if (d != null && z != null && z % 1.0 == 0.0 &&
+        vc != null && fz != null && ap != null && ae != null
+    ) {
+        MillingCalculator.calculate(
+            MillingInput(
+                diameterMm = d,
+                teeth = z.toInt(),
+                cuttingSpeedMMin = vc,
+                feedPerToothMm = fz,
+                axialDepthMm = ap,
+                radialWidthMm = ae
+            )
         )
     } else null
 
@@ -163,10 +144,10 @@ fun CalculatorScreen(padding: PaddingValues) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("РЕЗУЛЬТАТ РАСЧЁТА", color = CalculatorGreen, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                     ResultLine("Обороты шпинделя", "${result.rpm} об/мин", true)
-                    ResultLine("Минутная подача Vf", "${result.feed.formatNumber()} мм/мин", true)
-                    ResultLine("Фактическая скорость Vc", "${result.actualVc.formatNumber()} м/мин")
+                    ResultLine("Минутная подача Vf", "${result.feedMmMin.formatNumber()} мм/мин", true)
+                    ResultLine("Фактическая скорость Vc", "${result.actualCuttingSpeedMMin.formatNumber()} м/мин")
                     ResultLine("Расчётные обороты", "${result.rpmExact.formatNumber()} об/мин")
-                    ResultLine("Съём материала Q", "${result.metalRemovalRate.formatNumber()} мм³/мин")
+                    ResultLine("Теоретический съём Q", "${result.theoreticalRemovalMm3Min.formatNumber()} мм³/мин")
                     Text(
                         "Формулы: n = 1000 × Vc / (π × D); Vf = n × z × fz; Q = ae × ap × Vf.",
                         color = CalculatorMuted,
