@@ -122,7 +122,12 @@ fun ToolCatalogScreen(padding: PaddingValues) {
                             tool.diameterMm?.let { add("Диаметр: ${it} мм") }
                             tool.cuttingEdges?.let { add("Эффективное число зубьев Zc: $it") }
                             tool.insertCount?.let { add("Физическое число пластин: $it") }
-                            if (tool.insertGrade.isNotBlank()) add("Марка пластин: ${tool.insertGrade}")
+                            if (tool.insertGrade.isNotBlank()) {
+                                add(if (tool.insertCount != null || tool.toolType.contains("пластин", true) || tool.toolType.contains("голов", true))
+                                    "Марка пластины: ${tool.insertGrade}"
+                                else "Марка режущего материала: ${tool.insertGrade}")
+                            }
+                            if (tool.holderOrShank.isNotBlank()) add("Хвостовик / оправка: ${tool.holderOrShank}")
                         }
                         if (details.isNotEmpty()) {
                             Spacer(Modifier.height(5.dp))
@@ -184,6 +189,7 @@ private fun ToolEditorDialog(
     var insertCount by remember(initial) { mutableStateOf(initial?.insertCount?.toString().orEmpty()) }
     var effectiveTeeth by remember(initial) { mutableStateOf(initial?.cuttingEdges?.toString().orEmpty()) }
     var grade by remember(initial) { mutableStateOf(initial?.insertGrade.orEmpty()) }
+    var holderOrShank by remember(initial) { mutableStateOf(initial?.holderOrShank.orEmpty()) }
     var notes by remember(initial) { mutableStateOf(initial?.notes.orEmpty()) }
     var materialExpanded by remember(initial) { mutableStateOf(false) }
     val insertTool = initial?.insertCount != null ||
@@ -256,7 +262,27 @@ private fun ToolEditorDialog(
                     singleLine = true,
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Number)
                 )
-                OutlinedTextField(grade, { grade = it }, label = { Text("Марка пластин") }, singleLine = true)
+                OutlinedTextField(
+                    grade,
+                    { grade = it },
+                    label = {
+                        Text(if (insertTool) "Марка сменной пластины" else "Марка режущего материала (если отличается)")
+                    },
+                    supportingText = {
+                        Text(if (insertTool)
+                            "Укажи полную марку пластины из маркировки/каталога, например конкретную марку сплава."
+                        else
+                            "Для HSS/цельного твёрдого сплава можно оставить пустым, если марка уже указана в поле материала.")
+                    },
+                    singleLine = true
+                )
+                OutlinedTextField(
+                    holderOrShank,
+                    { holderOrShank = it },
+                    label = { Text("Хвостовик / оправка / держатель") },
+                    supportingText = { Text("Например: Weldon Ø16, цилиндрический Ø12, конус Морзе, посадочное отверстие или модель оправки.") },
+                    singleLine = true
+                )
                 OutlinedTextField(notes, { notes = it }, label = { Text("Примечание") })
             }
         },
@@ -274,6 +300,7 @@ private fun ToolEditorDialog(
                             insertCount = if (insertTool) parsedInsertCount else null,
                             cuttingEdges = parsedEffectiveTeeth,
                             insertGrade = grade.trim(),
+                            holderOrShank = holderOrShank.trim(),
                             notes = notes.trim()
                         )
                     )
