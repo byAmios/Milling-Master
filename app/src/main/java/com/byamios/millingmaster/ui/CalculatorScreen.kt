@@ -86,16 +86,8 @@ fun CalculatorScreen(padding: PaddingValues) {
     val operationFactor = 0.70 // Conservative default assumes a demanding full-width engagement.
     val recommendedVc = preset?.vc?.times(coolantFactor)
     val recommendedFz = preset?.fzAt16?.times(diameterFactor)?.times(operationFactor)
-    val machineMaxRpm = when {
-        machine?.name?.contains("FU 400 R", true) == true -> 1400
-        machine?.name?.contains("6Т13-29", true) == true -> 1600
-        else -> null
-    }
-    val machineMaxFeed = when {
-        machine?.name?.contains("FU 400 R", true) == true -> 800.0
-        machine?.name?.contains("6Т13-29", true) == true -> 1600.0
-        else -> null
-    }
+    val isFu400R = machine?.name?.contains("FU 400 R", true) == true
+    val is6T13 = machine?.name?.contains("6Т13-29", true) == true
     val rawResult = if (diameterValue != null && teeth != null && teeth > 0 &&
         recommendedVc != null && recommendedFz != null
     ) {
@@ -110,17 +102,29 @@ fun CalculatorScreen(padding: PaddingValues) {
             )
         )
     } else null
-    val result = rawResult?.let { raw ->
-        val actualRpm = machineMaxRpm?.let { raw.rpm.coerceAtMost(it) } ?: raw.rpm
-        val actualFeed = machineMaxFeed?.let { raw.feedMmMin.coerceAtMost(it) } ?: raw.feedMmMin
-        raw.copy(
-            rpm = actualRpm,
-            actualCuttingSpeedMMin = PI * (diameterValue ?: 1.0) * actualRpm / 1000.0,
-            feedMmMin = actualFeed
-        )
+    val fuRpmSteps = listOf(28, 35.5, 45, 56, 71, 90, 112, 140, 180, 224, 280, 355, 450, 560, 710, 900, 1120, 1400)
+    val fuFeedSteps = listOf(16.0, 20.0, 25.0, 31.5, 40.0, 50.0, 63.0, 80.0, 100.0, 125.0, 160.0, 200.0, 250.0, 315.0, 400.0, 500.0, 630.0, 800.0)
+    val selectedRpmStep = rawResult?.let { raw ->
+        if (isFu400R) fuRpmSteps.filter { it <= raw.rpm }.maxOrNull()
+        else if (is6T13) raw.rpm.coerceAtMost(1600)
+        else raw.rpm
     }
+    val selectedFeedStep = rawResult?.let { raw ->
+        if (isFu400R) fuFeedSteps.filter { it <= raw.feedMmMin }.maxOrNull()
+        else if (is6T13) raw.feedMmMin.coerceAtMost(1600.0)
+        else raw.feedMmMin
+    }
+    val result = if (rawResult != null && selectedRpmStep != null && selectedFeedStep != null) {
+        rawResult.copy(
+            rpm = selectedRpmStep.toInt(),
+            actualCuttingSpeedMMin = PI * (diameterValue ?: 1.0) * selectedRpmStep / 1000.0,
+            feedMmMin = selectedFeedStep
+        )
+    } else null
     val machineLimited = rawResult != null && result != null &&
-        (rawResult.rpm != result.rpm || rawResult.feedMmMin > result.feedMmMin)
+        (rawResult.rpm.toDouble() != selectedRpmStep || rawResult.feedMmMin > (selectedFeedStep ?: 0.0))
+    val belowMachineMinimum = isFu400R && rawResult != null &&
+        (selectedRpmStep == null || selectedFeedStep == null)
 
     Column(
         modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()),
@@ -209,9 +213,14 @@ fun CalculatorScreen(padding: PaddingValues) {
                 shape = RoundedCornerShape(18.dp)
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text("НУЖНЫ ДАННЫЕ ПО ИНСТРУМЕНТУ", color = CalculatorAccent, fontWeight = FontWeight.Bold)
+                    Text(
+                        if (belowMachineMinimum) "НЕТ ПОДХОДЯЩЕЙ СТУПЕНИ СТАНКА" else "НУЖНЫ ДАННЫЕ ПО ИНСТРУМЕНТУ",
+                        color = CalculatorAccent,
+                        fontWeight = FontWeight.Bold
+                    )
                     Text(
                         when {
+                            belowMachineMinimum -> "Расчётные обороты или подача ниже минимальной ступени FU 400 R (28 об/мин или 16 мм/мин). Не повышаю значение автоматически: требуется другой инструмент, диаметр или уточнение режима."
                             material == null -> "Добавь материал заготовки в каталоге «Материалы»."
                             tool == null -> "Добавь фрезу в каталоге «Инструмент»."
                             teeth == null || teeth <= 0 -> "У выбранной фрезы не указано число зубьев/пластин. Заполни это поле в карточке инструмента — приложение сможет рассчитать подачу."
