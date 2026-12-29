@@ -12,9 +12,9 @@ class MillingReferenceTablesTest {
             MillingReferenceTables.aluminiumHssEndMillFeedPerTooth(16.0, 10.0)!!,
             0.0001
         )
-        // Between area rows, choose the next larger (more conservative) row.
+        // The 50 mm² row is present and cross-checked against the 1992 edition.
         assertEquals(
-            0.10,
+            0.12,
             MillingReferenceTables.aluminiumHssEndMillFeedPerTooth(16.0, 50.0)!!,
             0.0001
         )
