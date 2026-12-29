@@ -9,7 +9,7 @@ package com.byamios.millingmaster.domain
  * Rows are the product ap*ae (mm²); diameter column 36 represents D=36..63 mm.
  */
 enum class EndMillWorkpieceFamily {
-    STRUCTURAL_STEEL_OR_CAST_IRON,
+    STRUCTURAL_STEEL,
     ALUMINIUM_ALLOY
 }
 
@@ -59,8 +59,8 @@ object MillingReferenceTables {
         ReferenceFeedRow(30.0, listOf(0.06, 0.09, 0.14, 0.21, 0.23, 0.27, 0.29)),
         ReferenceFeedRow(40.0, listOf(0.05, 0.08, 0.13, 0.17, 0.21, 0.23, 0.26)),
         ReferenceFeedRow(50.0, listOf(0.07, 0.07, 0.12, 0.14, 0.18, 0.21, 0.23)),
-        ReferenceFeedRow(65.0, listOf(0.03, 0.06, 0.10, 0.13, 0.16, 0.18, 0.21)),
-        ReferenceFeedRow(80.0, listOf(null, null, 0.09, 0.12, 0.14, 0.18, 0.19)),
+        ReferenceFeedRow(65.0, listOf(null, null, 0.10, 0.13, 0.16, 0.18, 0.21)),
+        ReferenceFeedRow(80.0, listOf(0.03, 0.06, 0.09, 0.12, 0.14, 0.18, 0.19)),
         ReferenceFeedRow(100.0, listOf(null, 0.05, 0.08, 0.10, 0.13, 0.14, 0.17)),
         ReferenceFeedRow(140.0, listOf(null, 0.04, 0.05, 0.09, 0.12, 0.13, 0.16)),
         ReferenceFeedRow(200.0, listOf(null, null, 0.04, 0.08, 0.10, 0.12, 0.13)),
@@ -72,9 +72,8 @@ object MillingReferenceTables {
 
     /**
      * Kosovskiy, 2001, table 6.23: maximum permissible ap*ae, mm².
-     * "Structural steels and cast irons" share columns but are distinct
-     * from the aluminium-alloy column. The table has no aluminium/carbide
-     * column. D=36 is the printed 36...63 mm band.
+     * The table lists structural steels, not cast iron, and has no
+     * aluminium/carbide column. D=36 is the printed 36...63 mm band.
      */
     fun maximumEndMillAreaProduct(
         diameterMm: Double,
@@ -87,7 +86,7 @@ object MillingReferenceTables {
         if (index < 0) return null
 
         val values = when (workpieceFamily) {
-            EndMillWorkpieceFamily.STRUCTURAL_STEEL_OR_CAST_IRON -> when (substrate) {
+            EndMillWorkpieceFamily.STRUCTURAL_STEEL -> when (substrate) {
                 EndMillSubstrate.HSS -> listOf(65.0, 100.0, 140.0, 200.0, 300.0, 400.0, 600.0)
                 EndMillSubstrate.CARBIDE -> listOf(null, 65.0, 100.0, 140.0, 200.0, 300.0, 400.0)
             }
