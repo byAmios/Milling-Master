@@ -38,8 +38,6 @@ object SpecialMillingPresetSelector {
      * conservatively in selectDisk().
      */
     private val diskCells = listOf(
-        DiskCell(63.0, 16, 4.0, 16.0, 5.0, 0.04, 40.0),
-        DiskCell(63.0, 16, 4.0, 16.0, 15.0, 0.03, 34.0),
         DiskCell(100.0, 20, 10.0, 16.0, 5.0, 0.05, 40.0),
         DiskCell(100.0, 20, 10.0, 16.0, 8.0, 0.04, 33.0),
         DiskCell(100.0, 20, 10.0, 16.0, 15.0, 0.03, 33.0),
@@ -224,7 +222,8 @@ object SpecialMillingPresetSelector {
                 // insert-mounted head 1.1, dry cutting 0.85, T=120 min = 1.0.
                 val vc = cell.vc * materialFactor * hardnessFactor *
                     0.8 * 0.9 * 1.1 * 0.85 * speedByTeeth
-                val referencePower = cell.powerKw * powerByTeeth
+                val powerHardnessFactor = steelFacePowerHardnessFactor(hardness) ?: return null
+                val referencePower = cell.powerKw * powerByTeeth * powerHardnessFactor
                 QuickMillingPreset(
                     cuttingSpeedMMin = vc,
                     feedPerToothMm = 0.08,
@@ -239,7 +238,7 @@ object SpecialMillingPresetSelector {
                         ", получистовая обработка 0,8, угол 90° — 0,9, головка с МНП — 1,1, сухое резание — 0,85, стойкость 120 мин — 1,0. " +
                         "Мощность по таблице с поправкой на Z=" + teeth + " составляет около " +
                         String.format(java.util.Locale.US, "%.2f", referencePower) +
-                        " кВт; это мощность резания, а не проверка двигателя станка.",
+                        " кВт после поправок на HB и Z; это мощность резания, а не проверка двигателя станка.",
                     sourceLabel = "Косовский, таблица 6.11 и поправочные коэффициенты"
                 ).copy(referenceCuttingPowerKw = referencePower)
             }
@@ -248,7 +247,8 @@ object SpecialMillingPresetSelector {
                 val powerByTeeth = carbideCastPowerByTeeth[teeth] ?: return null
                 val hardnessFactor = grayIronHardnessFactor(hardness) ?: return null
                 val vc = cell.vc * hardnessFactor * 0.8 * 0.8 * 1.15
-                val referencePower = cell.powerKw * powerByTeeth
+                val powerHardnessFactor = grayIronHardnessPowerFactor(hardness) ?: return null
+                val referencePower = cell.powerKw * powerByTeeth * powerHardnessFactor
                 QuickMillingPreset(
                     cuttingSpeedMMin = vc,
                     feedPerToothMm = 0.18,
@@ -257,8 +257,8 @@ object SpecialMillingPresetSelector {
                     calculationNote = "Основа — таблица 6.12 Косовского, fz=0,18. Применены коэффициенты твёрдости " +
                         hardnessFactor + ", получистовой обработки 0,8, угла 90° — 0,8, головки с МНП — 1,15; без СОЖ — 1,0; стойкость 120 мин — 1,0. " +
                         "Мощность по таблице с поправкой на Z=" + teeth + " около " +
-                        String.format(java.util.Locale.US, "%.2f", referencePower) +
-                        " кВт. Предполагается поверхность без корки; мощность двигателя станка отдельно не проверяется.",
+                        " кВт после поправок на HB и Z (" + String.format(java.util.Locale.US, "%.2f", referencePower) +
+                        "). Предполагается поверхность без корки; мощность двигателя станка отдельно не проверяется.",
                     sourceLabel = "Косовский, таблица 6.12 и поправочные коэффициенты"
                 ).copy(referenceCuttingPowerKw = referencePower)
             }
@@ -267,7 +267,8 @@ object SpecialMillingPresetSelector {
                 val powerByTeeth = carbideCastPowerByTeeth[teeth] ?: return null
                 val hardnessFactor = grayIronHardnessFactor(hardness) ?: return null
                 val vc = cell.vc * hardnessFactor * 0.8 * 0.8 * 1.15 * 1.2
-                val referencePower = cell.powerKw * powerByTeeth
+                val powerHardnessFactor = grayIronHardnessPowerFactor(hardness) ?: return null
+                val referencePower = cell.powerKw * powerByTeeth * powerHardnessFactor
                 QuickMillingPreset(
                     cuttingSpeedMMin = vc,
                     feedPerToothMm = 0.18,
@@ -276,8 +277,8 @@ object SpecialMillingPresetSelector {
                     calculationNote = "Основа — таблица 6.12 Косовского, fz=0,18. Применены коэффициенты твёрдости " +
                         hardnessFactor + ", получистовой обработки 0,8, угла 90° — 0,8, головки с МНП — 1,15, ВК6 — 1,2; без СОЖ и стойкость 120 мин — 1,0. " +
                         "Мощность по таблице с поправкой на Z=" + teeth + " около " +
-                        String.format(java.util.Locale.US, "%.2f", referencePower) +
-                        " кВт. Предполагается поверхность без корки; мощность двигателя станка отдельно не проверяется.",
+                        " кВт после поправок на HB и Z (" + String.format(java.util.Locale.US, "%.2f", referencePower) +
+                        "). Предполагается поверхность без корки; мощность двигателя станка отдельно не проверяется.",
                     sourceLabel = "Косовский, таблица 6.12 и поправочные коэффициенты"
                 ).copy(referenceCuttingPowerKw = referencePower)
             }
@@ -348,6 +349,42 @@ object SpecialMillingPresetSelector {
             hardnessHB in 229..249 -> if (chromium) 0.69 else 0.81
             else -> null
         }
+    }
+
+    /**
+     * Table 6.11's second hardness row is the power correction kN.
+     * With unknown hardness use the lowest supported factor in the app's
+     * allowed HB range so the displayed reference power is not understated.
+     */
+    private fun steelFacePowerHardnessFactor(hardnessHB: Int?): Double? {
+        if (hardnessHB == null) return 0.86
+        val hardnessMpa = hardnessHB * 9.80665
+        if (hardnessMpa < 1600.0 || hardnessMpa > 2500.0) return null
+        val points = listOf(1600.0, 2030.0, 2250.0, 2500.0)
+        val factors = listOf(1.17, 1.0, 0.93, 0.86)
+        val exact = points.indexOf(hardnessMpa)
+        if (exact >= 0) return factors[exact]
+        val lower = points.indexOfLast { it < hardnessMpa }
+        val upper = points.indexOfFirst { it > hardnessMpa }
+        if (lower < 0 || upper < 0) return null
+        return min(factors[lower], factors[upper])
+    }
+
+    /**
+     * Table 6.12's second hardness row is the power correction kN.
+     */
+    private fun grayIronHardnessPowerFactor(hardnessHB: Int?): Double? {
+        if (hardnessHB == null) return 0.8
+        val hardnessMpa = hardnessHB * 9.80665
+        if (hardnessMpa < 1200.0 || hardnessMpa > 2500.0) return null
+        val points = listOf(1200.0, 1400.0, 1700.0, 2030.0, 2250.0, 2500.0)
+        val factors = listOf(1.5, 1.33, 1.17, 0.93, 1.0, 0.9)
+        val exact = points.indexOf(hardnessMpa)
+        if (exact >= 0) return factors[exact]
+        val lower = points.indexOfLast { it < hardnessMpa }
+        val upper = points.indexOfFirst { it > hardnessMpa }
+        if (lower < 0 || upper < 0) return null
+        return min(factors[lower], factors[upper])
     }
 
     private fun hssFaceHardnessFactor(hardnessHB: Int?): Double? {
