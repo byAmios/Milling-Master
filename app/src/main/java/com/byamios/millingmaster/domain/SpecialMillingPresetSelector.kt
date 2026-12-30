@@ -375,7 +375,7 @@ object SpecialMillingPresetSelector {
      * allowed HB range so the displayed reference power is not understated.
      */
     private fun steelFacePowerHardnessFactor(hardnessHB: Int?): Double? {
-        if (hardnessHB == null) return 0.86
+        if (hardnessHB == null) return 0.74
         val hardnessMpa = hardnessHB * 9.80665
         if (hardnessMpa < 1600.0 || hardnessMpa > 2500.0) return null
         val points = listOf(1600.0, 2030.0, 2250.0, 2500.0)
@@ -392,7 +392,7 @@ object SpecialMillingPresetSelector {
      * Table 6.12's second hardness row is the power correction kN.
      */
     private fun grayIronHardnessPowerFactor(hardnessHB: Int?): Double? {
-        if (hardnessHB == null) return 0.9
+        if (hardnessHB == null) return 0.8
         val hardnessMpa = hardnessHB * 9.80665
         if (hardnessMpa < 1200.0 || hardnessMpa > 2500.0) return null
         val points = listOf(1200.0, 1400.0, 1700.0, 2030.0, 2250.0, 2500.0)
@@ -419,7 +419,7 @@ object SpecialMillingPresetSelector {
     }
 
     private fun hssFaceHardnessFactor(hardnessHB: Int?): Double? {
-        if (hardnessHB == null) return 0.8
+        if (hardnessHB == null) return 0.65
         val hardnessMpa = hardnessHB * 9.80665
         if (hardnessMpa < 1600.0 || hardnessMpa > 2500.0) return null
         val points = listOf(1600.0, 2030.0, 2250.0, 2500.0)
@@ -433,7 +433,7 @@ object SpecialMillingPresetSelector {
     }
 
     private fun grayIronHardnessFactor(hardnessHB: Int?): Double? {
-        if (hardnessHB == null) return 0.86
+        if (hardnessHB == null) return 0.74
         val hardnessMpa = hardnessHB * 9.80665
         if (hardnessMpa < 1200.0 || hardnessMpa > 2500.0) return null
         val points = listOf(1200.0, 1400.0, 1700.0, 2030.0, 2250.0, 2500.0)
