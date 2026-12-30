@@ -231,10 +231,10 @@ object SpecialMillingPresetSelector {
                 QuickMillingPreset(
                     cuttingSpeedMMin = vc,
                     feedPerToothMm = 0.08,
-                    workpieceLabel = if (isChromiumSteel(workpiece)) {
-                        "Хромистая конструкционная сталь"
-                    } else {
-                        "Углеродистая конструкционная сталь"
+                    workpieceLabel = when {
+                        isChromiumSteel(workpiece) -> "Хромистая конструкционная сталь"
+                        isLowAlloySteel(workpiece) -> "Низколегированная конструкционная сталь"
+                        else -> "Углеродистая конструкционная сталь"
                     },
                     cutterLabel = "торцевая головка со сменными пластинами Т15К6",
                     calculationNote = "Основа — таблица 6.11 Косовского, колонка fz=0,08. Для Vc учтены материал стали " +
@@ -260,9 +260,9 @@ object SpecialMillingPresetSelector {
                     cutterLabel = "торцевая головка со сменными пластинами ВК8",
                     calculationNote = "Основа — таблица 6.12 Косовского, fz=0,18. Применены коэффициенты твёрдости " +
                         hardnessFactor + ", получистовой обработки 0,8, угла 90° — 0,8, головки с МНП — 1,15; без СОЖ — 1,0; стойкость 120 мин — 1,0. " +
-                        "Мощность по таблице с поправкой на Z=" + teeth + " около " +
-                        " кВт после поправок на HB и Z (" + String.format(java.util.Locale.US, "%.2f", referencePower) +
-                        "). Предполагается поверхность без корки; мощность двигателя станка отдельно не проверяется.",
+                        "Табличная оценка мощности после поправок kN по HB и числу зубьев Z=" + teeth + ": " +
+                        String.format(java.util.Locale.US, "%.2f", referencePower) +
+                        " кВт. Принята поверхность без корки; это не проверка мощности двигателя станка.",
                     sourceLabel = "Косовский, таблица 6.12 и поправочные коэффициенты"
                 ).copy(referenceCuttingPowerKw = referencePower)
             }
@@ -280,9 +280,9 @@ object SpecialMillingPresetSelector {
                     cutterLabel = "торцевая головка со сменными пластинами ВК6",
                     calculationNote = "Основа — таблица 6.12 Косовского, fz=0,18. Применены коэффициенты твёрдости " +
                         hardnessFactor + ", получистовой обработки 0,8, угла 90° — 0,8, головки с МНП — 1,15, ВК6 — 1,2; без СОЖ и стойкость 120 мин — 1,0. " +
-                        "Мощность по таблице с поправкой на Z=" + teeth + " около " +
-                        " кВт после поправок на HB и Z (" + String.format(java.util.Locale.US, "%.2f", referencePower) +
-                        "). Предполагается поверхность без корки; мощность двигателя станка отдельно не проверяется.",
+                        "Табличная оценка мощности после поправок kN по HB и числу зубьев Z=" + teeth + ": " +
+                        String.format(java.util.Locale.US, "%.2f", referencePower) +
+                        " кВт. Принята поверхность без корки; это не проверка мощности двигателя станка.",
                     sourceLabel = "Косовский, таблица 6.12 и поправочные коэффициенты"
                 ).copy(referenceCuttingPowerKw = referencePower)
             }
