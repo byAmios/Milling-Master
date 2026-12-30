@@ -115,6 +115,10 @@ class SpecialMillingPresetSelectorTest {
         assertEquals(0.04, d63.feedPerToothMm, 0.0)
         assertNull(SpecialMillingPresetSelector.select(
             MillingCutterKind.SOLID_THREE_SIDE_DISK,
+            "Сталь 20", "Р6М5", 63.0, 16, 10.0, 8.0, 200
+        ))
+        assertNull(SpecialMillingPresetSelector.select(
+            MillingCutterKind.SOLID_THREE_SIDE_DISK,
             "Сталь 20", "Р6М5", 63.0, 16, 10.0, 5.0, 200
         ))
     }
@@ -320,7 +324,7 @@ class SpecialMillingPresetSelectorTest {
                 63.0, 16,
                 SpecialMillingPresetSelector.select(
                     MillingCutterKind.SOLID_THREE_SIDE_DISK,
-                    "Сталь 20", "Р6М5", 63.0, 16, 10.0, 8.0, 200
+                    "Сталь 20", "Р6М5", 63.0, 16, 6.0, 8.0, 200
                 )!!
             ),
             Scenario(
