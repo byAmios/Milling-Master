@@ -109,7 +109,7 @@ class SpecialMillingPresetSelectorTest {
         ))
         val d63 = SpecialMillingPresetSelector.select(
             MillingCutterKind.SOLID_THREE_SIDE_DISK,
-            "Сталь 20", "Р6М5", 63.0, 16, 10.0, 8.0, 200
+            "Сталь 20", "Р6М5", 63.0, 16, 6.0, 8.0, 200
         )!!
         assertEquals(33.0, d63.cuttingSpeedMMin, 0.0)
         assertEquals(0.04, d63.feedPerToothMm, 0.0)
