@@ -170,28 +170,29 @@ object SpecialMillingPresetSelector {
         if (depth == null || !depth.isFinite() || depth <= 0.0) return null
 
         val ratio = width / diameter
-        val ratioKey = listOf(0.4, 0.6, 0.8).firstOrNull { closeTo(ratio, it) } ?: return null
         val normalized = workpiece.lowercase().replace('ё', 'е')
 
         if (grade.equals("MPC30", ignoreCase = true)) {
-            return selectMpc30(workpiece, normalized, ratio, depth, hardness)
+            return selectMpc30(workpiece, normalized, depth, hardness)
         }
+        val ratioKey = listOf(0.4, 0.6, 0.8).firstOrNull { closeTo(ratio, it) } ?: return null
 
         return when {
             grade.equals("Т15К6", ignoreCase = true) && isPlainOrLowAlloySteel(workpiece) -> {
                 if (QuickMillingPresetSelector.select(workpiece, "Т15К6", diameter, hardness) == null) return null
                 val cell = steelFace[ratioKey]?.get(depth) ?: return null
-                val materialFactor = if (isLowAlloySteel(workpiece)) 0.9 else 1.0
-                // Conservative corrections: semi-finishing 0.8, 90-degree
-                // entering angle 0.85, insert head 1.1, 120-min tool life 0.92,
-                // dry-cutting factor 0.85. Clean rolled surface is assumed.
-                val vc = cell.vc * materialFactor * 0.8 * 0.85 * 1.1 * 0.92 * 0.85
+                val materialFactor = if (isLowAlloySteel(workpiece)) 0.8 else 1.0
+                // Conservative table-6.11 assumptions: hardness factor 0.8
+                // (upper end of the app's generic hardness window), semi-finish
+                // 0.8, 90-degree entering angle 0.9, insert-mounted head 1.1,
+                // 120-min tool life 1.0 and dry cutting 0.85.
+                val vc = cell.vc * materialFactor * 0.8 * 0.8 * 0.9 * 1.1 * 1.0 * 0.85
                 QuickMillingPreset(
                     cuttingSpeedMMin = vc,
                     feedPerToothMm = 0.08,
                     workpieceLabel = "Конструкционная сталь",
                     cutterLabel = "торцевая головка со сменными пластинами Т15К6",
-                    calculationNote = "Основа — таблица 6.11 Косовского для заданного B/D и ap, колонка fz=0,08. Применены понижающие поправки для получистовой обработки, угла 90°, стойкости 120 мин и сухого резания; для низколегированной стали дополнительно 0,9. Это справочная оценка, не паспорт пластины.",
+                    calculationNote = "Основа — таблица 6.11 Косовского для заданного B/D и ap, колонка fz=0,08. Скорость умножена на консервативные коэффициенты таблицы: твёрдость 0,8; получистовая обработка 0,8; угол 90° — 0,9; головка с МНП — 1,1; стойкость 120 мин — 1,0; сухое резание — 0,85. Для низколегированной стали дополнительно 0,8. Угол, охлаждение и фактическую марку стали необходимо сверить; это не паспорт пластины.",
                     sourceLabel = "Косовский, таблица 6.11 и поправочные коэффициенты"
                 )
             }
@@ -237,13 +238,11 @@ object SpecialMillingPresetSelector {
     private fun selectMpc30(
         workpiece: String,
         normalized: String,
-        ratio: Double,
         depth: Double,
         hardness: Int?
     ): QuickMillingPreset? {
         if (!isSteel(normalized)) return null
         if (depth !in 0.5..3.0) return null
-        if (ratio < 0.1 || ratio > 0.8) return null
 
         val group = when {
             isToolOrHighAlloySteel(normalized) -> {
