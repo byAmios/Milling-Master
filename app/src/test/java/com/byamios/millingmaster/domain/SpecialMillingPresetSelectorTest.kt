@@ -381,13 +381,18 @@ class SpecialMillingPresetSelectorTest {
                 val operatingPoint = MillingOperatingPointSelector.select(
                     input, rpmSteps, feedSteps
                 )!!
-                val selected = operatingPoint.selectedResult
-                val selectedRpm = operatingPoint.selectedSpindleRpm
+                val selectedValue = operatingPoint.selectedResult
+                val selectedRpmValue = operatingPoint.selectedSpindleRpm
 
-                assertNotNull("${scenario.name}: selected RPM", selectedRpm)
-                assertNotNull("${scenario.name}: selected result", selected)
-                assertTrue(rpmSteps.contains(selectedRpm!!))
-                assertTrue(selected!!.rpm <= operatingPoint.theoreticalResult.rpmExact + 1e-9)
+                assertNotNull("${scenario.name}: selected RPM", selectedRpmValue)
+                assertNotNull("${scenario.name}: selected result", selectedValue)
+                val selected = selectedValue
+                    ?: throw AssertionError("${scenario.name}: result must exist for this machine")
+                val selectedRpm = selectedRpmValue
+                    ?: throw AssertionError("${scenario.name}: RPM must exist for this machine")
+
+                assertTrue(rpmSteps.contains(selectedRpm))
+                assertTrue(selected.rpm <= operatingPoint.theoreticalResult.rpmExact + 1e-9)
                 assertTrue(feedSteps.contains(selected.feedMmMin))
                 assertTrue(
                     selected.feedMmMin <= operatingPoint.feedTargetAtSelectedRpm!! + 1e-9
