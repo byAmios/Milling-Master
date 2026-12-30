@@ -202,15 +202,15 @@ class SpecialMillingPresetSelectorTest {
     }
 
     @Test
-    fun t15k6FaceMillUsesSeparateZ14SpeedAndPowerCoefficientsFromTable611() {
+    fun t15k6FaceMillUsesTable611ToothCoefficientForPowerOnly() {
         val preset = SpecialMillingPresetSelector.select(
             MillingCutterKind.INDEXABLE_FACE_MILL,
             "Сталь 45", "Т15К6", 100.0, 14, 40.0, 1.5, 200
         )!!
 
-        val expectedVc = 382.0 * 1.0 * 1.0 * 0.8 * 0.9 * 1.1 * 0.85 * 0.95
+        val expectedVc = 382.0 * 1.0 * 1.0 * 0.8 * 0.9 * 1.1 * 0.85
         assertEquals(expectedVc, preset.cuttingSpeedMMin, 1e-9)
-        assertEquals(4.6 * 1.38, preset.referenceCuttingPowerKw!!, 1e-9)
+        assertEquals(4.6 * 1.4, preset.referenceCuttingPowerKw!!, 1e-9)
     }
 
     @Test
