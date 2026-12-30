@@ -34,6 +34,17 @@ The arithmetic and step-selection logic are unit-tested. A requested value is ne
 - HSS-E currently uses conservative HSS starting values; there is no separate HSS-E table in this quick profile.
 - The calculator still does not determine the exact alloy/temper, cutter geometry/coating, effective cutting diameter (Dcap), radial/axial engagement, full-slot/axial-plunge reduction, tool overhang, power or torque. For ball-nose/round-insert cutters, Dcap can differ from nominal D. Use the actual effective tooth count Zc and verify maker data and machine limits before machining.
 
+## Disk and face milling presets
+
+The quick calculator also has a cutter-kind selector:
+- Solid three-sided HSS R6M5 disk cutters use a limited lookup from Kosovskiy, table 6.34. Currently supported exact D/Z/width/depth combinations are D50/Z14, D63/Z16, D100/Z20 and D125/Z22. The profile does not apply to slitting or cut-off saws.
+- Indexable face heads with T15K6 use a limited lookup from Kosovskiy, table 6.11, with conservative reductions for semi-finishing, hardness, 90-degree entry angle, dry cutting and common low-alloy steel. These assumptions are shown in the result note.
+- VK8/VK6 face-head profiles are available only for gray cast iron and aluminum alloys through tables 6.12–6.13. Their tabulated engagement ratios and axial depths are required; unsupported combinations do not fall back to generic values.
+- NINZ identifies MPC30 as ISO P05–P30 for semi-rough steel milling and describes it as suitable for high cutting speeds with low/moderate feeds. The public NINZ page does not publish numerical Vc/fz/ap values. The MPC30 starting point therefore uses only the lower bounds from ranges explicitly supplied by the user (carbon steel 180 m/min and 0.10 mm/tooth; low-alloy steel 150 and 0.10; tool/high-alloy steel 110 and 0.08; ap 0.5–3.0 mm). It is explicitly marked in the UI as user-provided preliminary data, not an NINZ recommendation.
+- The user must enter D, effective Zc, width B/ae and axial depth ap for disk and face cutters. The calculator does not automatically infer effective tooth count from physical insert pockets.
+
+These presets are starting references only. The actual cutter maker's data, insert geometry/chipbreaker, workpiece grade and hardness, coolant, engagement, overhang, machine power/torque and clamping must be checked before cutting. For MPC30, use the NINZ insert/cutter documentation when available.
+
 ## Safety boundary
 This app is a reference and record-keeping aid. It does not issue unattended, ready-to-run cutting parameters. Any machining data must be checked against the tool manufacturer's documentation, workpiece material specification, machine documentation and competent shop practice before use.
 
