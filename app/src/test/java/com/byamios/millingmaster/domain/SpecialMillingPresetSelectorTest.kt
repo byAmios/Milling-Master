@@ -132,6 +132,18 @@ class SpecialMillingPresetSelectorTest {
         assertEquals(0.10, alloy.feedPerToothMm, 0.0)
         assertEquals(110.0, toolSteel.cuttingSpeedMMin, 0.0)
         assertEquals(0.08, toolSteel.feedPerToothMm, 0.0)
+        assertNull(SpecialMillingPresetSelector.select(
+            MillingCutterKind.INDEXABLE_FACE_MILL,
+            "Сталь 40Х", "MPC30", 100.0, 6, 30.0, 2.6
+        ))
+        assertNull(SpecialMillingPresetSelector.select(
+            MillingCutterKind.INDEXABLE_FACE_MILL,
+            "Инструментальная сталь У8", "MPC30", 100.0, 6, 30.0, 2.1, 220
+        ))
+        assertNotNull(SpecialMillingPresetSelector.select(
+            MillingCutterKind.INDEXABLE_FACE_MILL,
+            "Сталь 40Х", "MPC30", 100.0, 6, 30.0, 2.5
+        ))
         assertNotNull(carbon.calculationNote)
         assertNotNull(carbon.sourceLabel)
     }
@@ -253,5 +265,9 @@ class SpecialMillingPresetSelectorTest {
         assertEquals(expectedVc * 1.2, vk6.cuttingSpeedMMin, 1e-9)
         assertEquals(0.05, vk8.feedPerToothMm, 0.0)
         assertEquals(1.9 * 0.8, vk8.referenceCuttingPowerKw!!, 1e-9)
+        assertNull(SpecialMillingPresetSelector.select(
+            MillingCutterKind.INDEXABLE_FACE_MILL,
+            "Алюминий Д16Т", "ВК8", 100.0, 8, 60.0, 1.5
+        ))
     }
 }
