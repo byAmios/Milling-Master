@@ -103,7 +103,7 @@ object SpecialMillingPresetSelector {
         16 to 0.95, 18 to 0.95, 20 to 0.93, 26 to 0.90
     )
     private val steelFacePowerByTeeth = mapOf(
-        8 to 0.82, 10 to 1.0, 12 to 1.17, 14 to 1.35,
+        8 to 0.82, 10 to 1.0, 12 to 1.17, 14 to 1.38,
         16 to 1.52, 18 to 1.70, 20 to 1.86, 26 to 2.30
     )
 
@@ -225,9 +225,9 @@ object SpecialMillingPresetSelector {
                 val materialFactor = if (isChromiumSteel(workpiece)) 0.9 else 1.0
                 val hardnessFactor = hssFaceHardnessFactor(hardness) ?: return null
                 // Table 6.11: semi-finishing 0.8, 90-degree entry 0.9,
-                // insert-mounted head 1.1, dry cutting 0.85, T=120 min = 0.92.
+                // insert-mounted head 1.1, dry cutting 0.85, T=120 min = 1.0.
                 val vc = cell.vc * materialFactor * hardnessFactor *
-                    0.8 * 0.9 * 1.1 * 0.85 * 0.92 * speedByTeeth
+                    0.8 * 0.9 * 1.1 * 0.85 * speedByTeeth
                 val referencePower = cell.powerKw * powerByTeeth
                 QuickMillingPreset(
                     cuttingSpeedMMin = vc,
@@ -240,7 +240,7 @@ object SpecialMillingPresetSelector {
                     cutterLabel = "торцевая головка со сменными пластинами Т15К6",
                     calculationNote = "Основа — таблица 6.11 Косовского, колонка fz=0,08. Учтены поправки: материал стали " +
                         materialFactor + ", твёрдость " + hardnessFactor +
-                        ", получистовая обработка 0,8, угол 90° — 0,9, головка с МНП — 1,1, сухое резание — 0,85, стойкость 120 мин — 0,92. " +
+                        ", получистовая обработка 0,8, угол 90° — 0,9, головка с МНП — 1,1, сухое резание — 0,85, стойкость 120 мин — 1,0. " +
                         "Мощность по таблице с поправкой на Z=" + teeth + " составляет около " +
                         String.format(java.util.Locale.US, "%.2f", referencePower) +
                         " кВт; это мощность резания, а не проверка двигателя станка.",
