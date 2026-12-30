@@ -26,7 +26,15 @@ class SpecialMillingPresetSelectorTest {
     }
 
     @Test
-    fun diskR6m5UsesConservativeIntermediateDepthAndFeedCells() {
+    fun diskR6m5UsesOnlyExactD63AndIntermediateD100D125TableCells() {
+        val d63 = SpecialMillingPresetSelector.select(
+            MillingCutterKind.SOLID_THREE_SIDE_DISK,
+            "Сталь 20", "Р6М5", 63.0, 16, 10.0, 5.0, 200
+        )!!
+        val d63Depth15 = SpecialMillingPresetSelector.select(
+            MillingCutterKind.SOLID_THREE_SIDE_DISK,
+            "Сталь 20", "Р6М5", 63.0, 16, 10.0, 15.0, 200
+        )!!
         val d100 = SpecialMillingPresetSelector.select(
             MillingCutterKind.SOLID_THREE_SIDE_DISK,
             "Сталь 45", "Р6М5", 100.0, 20, 12.0, 8.0, 200
@@ -36,6 +44,10 @@ class SpecialMillingPresetSelectorTest {
             "Сталь 45", "Р6М5", 125.0, 22, 12.0, 8.0, 200
         )!!
 
+        assertEquals(40.0, d63.cuttingSpeedMMin, 0.0)
+        assertEquals(0.04, d63.feedPerToothMm, 0.0)
+        assertEquals(34.0, d63Depth15.cuttingSpeedMMin, 0.0)
+        assertEquals(0.03, d63Depth15.feedPerToothMm, 0.0)
         assertEquals(33.0, d100.cuttingSpeedMMin, 0.0)
         assertEquals(0.04, d100.feedPerToothMm, 0.0)
         assertEquals(32.0, d125.cuttingSpeedMMin, 0.0)
@@ -52,6 +64,14 @@ class SpecialMillingPresetSelectorTest {
             MillingCutterKind.SOLID_THREE_SIDE_DISK,
             "Сталь 45", "Р6М5", 100.0, 20, 12.0, 5.0, 200
         )!!
+        val carbon170 = SpecialMillingPresetSelector.select(
+            MillingCutterKind.SOLID_THREE_SIDE_DISK,
+            "Сталь 45", "Р6М5", 100.0, 20, 12.0, 5.0, 170
+        )!!
+        val chromium170 = SpecialMillingPresetSelector.select(
+            MillingCutterKind.SOLID_THREE_SIDE_DISK,
+            "Сталь 40Х", "Р6М5", 100.0, 20, 12.0, 5.0, 170
+        )!!
         val chromium200 = SpecialMillingPresetSelector.select(
             MillingCutterKind.SOLID_THREE_SIDE_DISK,
             "Сталь 40Х", "Р6М5", 100.0, 20, 12.0, 5.0, 200
@@ -59,6 +79,8 @@ class SpecialMillingPresetSelectorTest {
 
         assertEquals(40.0 * 0.81, unknownHardness.cuttingSpeedMMin, 1e-9)
         assertEquals(40.0, carbon200.cuttingSpeedMMin, 0.0)
+        assertEquals(40.0 * 1.27, carbon170.cuttingSpeedMMin, 1e-9)
+        assertEquals(40.0 * 1.08, chromium170.cuttingSpeedMMin, 1e-9)
         assertEquals(40.0 * 0.85, chromium200.cuttingSpeedMMin, 1e-9)
     }
 
@@ -91,6 +113,10 @@ class SpecialMillingPresetSelectorTest {
         assertNull(SpecialMillingPresetSelector.select(
             MillingCutterKind.SOLID_THREE_SIDE_DISK,
             "Сталь 45", "Р6М5", 100.0, 20, 12.0, 8.0, 250
+        ))
+        assertNull(SpecialMillingPresetSelector.select(
+            MillingCutterKind.SOLID_THREE_SIDE_DISK,
+            "Сталь 45", "Р6М5", 100.0, 20, 12.0, 5.0, 155
         ))
     }
 
