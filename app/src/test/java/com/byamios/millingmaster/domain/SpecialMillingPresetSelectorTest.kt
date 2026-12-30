@@ -26,15 +26,7 @@ class SpecialMillingPresetSelectorTest {
     }
 
     @Test
-    fun diskR6m5UsesOnlyExactD63AndIntermediateD100D125TableCells() {
-        val d63 = SpecialMillingPresetSelector.select(
-            MillingCutterKind.SOLID_THREE_SIDE_DISK,
-            "Сталь 20", "Р6М5", 63.0, 16, 10.0, 5.0, 200
-        )!!
-        val d63Depth15 = SpecialMillingPresetSelector.select(
-            MillingCutterKind.SOLID_THREE_SIDE_DISK,
-            "Сталь 20", "Р6М5", 63.0, 16, 10.0, 15.0, 200
-        )!!
+    fun diskR6m5UsesExactAndConservativeCellsForD100AndD125Only() {
         val d100 = SpecialMillingPresetSelector.select(
             MillingCutterKind.SOLID_THREE_SIDE_DISK,
             "Сталь 45", "Р6М5", 100.0, 20, 12.0, 8.0, 200
@@ -44,16 +36,11 @@ class SpecialMillingPresetSelectorTest {
             "Сталь 45", "Р6М5", 125.0, 22, 12.0, 8.0, 200
         )!!
 
-        assertEquals(40.0, d63.cuttingSpeedMMin, 0.0)
-        assertEquals(0.04, d63.feedPerToothMm, 0.0)
-        assertEquals(34.0, d63Depth15.cuttingSpeedMMin, 0.0)
-        assertEquals(0.03, d63Depth15.feedPerToothMm, 0.0)
         assertEquals(33.0, d100.cuttingSpeedMMin, 0.0)
         assertEquals(0.04, d100.feedPerToothMm, 0.0)
         assertEquals(32.0, d125.cuttingSpeedMMin, 0.0)
         assertEquals(0.04, d125.feedPerToothMm, 0.0)
     }
-
     @Test
     fun diskR6m5AppliesHardnessAndChromiumSteelCorrections() {
         val unknownHardness = SpecialMillingPresetSelector.select(
@@ -117,6 +104,10 @@ class SpecialMillingPresetSelectorTest {
         assertNull(SpecialMillingPresetSelector.select(
             MillingCutterKind.SOLID_THREE_SIDE_DISK,
             "Сталь 45", "Р6М5", 100.0, 20, 12.0, 5.0, 155
+        ))
+        assertNull(SpecialMillingPresetSelector.select(
+            MillingCutterKind.SOLID_THREE_SIDE_DISK,
+            "Сталь 20", "Р6М5", 63.0, 16, 10.0, 5.0, 200
         ))
     }
 
@@ -233,7 +224,17 @@ class SpecialMillingPresetSelectorTest {
         assertEquals(expectedVc, vk8.cuttingSpeedMMin, 1e-9)
         assertEquals(expectedVc * 1.2, vk6.cuttingSpeedMMin, 1e-9)
         assertEquals(0.18, vk8.feedPerToothMm, 0.0)
-        assertEquals(3.2 * 0.8, vk8.referenceCuttingPowerKw!!, 1e-9)
+        assertEquals(3.2 * 0.8 * 0.9, vk8.referenceCuttingPowerKw!!, 1e-9)
+    }
+
+    @Test
+    fun grayIronReferencePowerUsesSeparateTableHardnessCorrection() {
+        val preset = SpecialMillingPresetSelector.select(
+            MillingCutterKind.INDEXABLE_FACE_MILL,
+            "Чугун СЧ20", "ВК8", 100.0, 8, 40.0, 3.0, 200
+        )!!
+
+        assertEquals(3.2 * 0.8 * 0.93, preset.referenceCuttingPowerKw!!, 1e-9)
     }
 
     @Test
