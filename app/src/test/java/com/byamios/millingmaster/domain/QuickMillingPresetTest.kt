@@ -45,6 +45,17 @@ class QuickMillingPresetTest {
     }
 
     @Test
+    fun rejectsSpecialSteelAndNonGrayCastIronWithoutDedicatedProfiles() {
+        assertNull(QuickMillingPresetSelector.select("Сталь ХН77ТЮР", "Р6М5", 16.0))
+        assertNull(QuickMillingPresetSelector.select("Жаропрочная сталь", "Т15К6", 16.0))
+        assertNull(QuickMillingPresetSelector.select("Инструментальная сталь У8", "Р6М5", 16.0))
+        assertNull(QuickMillingPresetSelector.select("Сталь 60С2А", "Р6М5", 16.0))
+        assertNull(QuickMillingPresetSelector.select("Чугун ВЧ60", "Р6М5", 16.0))
+        assertNull(QuickMillingPresetSelector.select("Ковкий чугун КЧ35", "Р6М5", 16.0))
+        assertNull(QuickMillingPresetSelector.select("Белый чугун", "ВК8", 16.0))
+    }
+
+    @Test
     fun rejectsUnsupportedCarbideMaterialPairs() {
         assertNull(QuickMillingPresetSelector.select("Медь М1", "Т15К6", 16.0))
         assertNull(QuickMillingPresetSelector.select("Алюминий", "Т15К6", 16.0))

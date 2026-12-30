@@ -48,11 +48,22 @@ object QuickMillingPresetSelector {
 
         // High-strength aluminium and beryllium bronzes need their own cutting
         // data; the generic bronze value must not be applied to them.
-        val highStrengthBronze = listOf(
-            "браж", "брб", "алюминиевая бронза", "бериллиевая бронза",
-            "aluminium bronze", "beryllium bronze"
-        ).any { workpiece.contains(it) }
-        if (highStrengthBronze) return null
+        val unsupportedMaterial = listOf(
+            // High-strength aluminium/beryllium and other special bronzes.
+            "бра", "брб", "бркмц", "брмц", "алюминиевая бронза", "бериллиевая бронза",
+            "aluminium bronze", "beryllium bronze",
+            // Heat-resistant, nickel, titanium, bearing/spring and tool steels
+            // have different grade/state-specific cutting data.
+            "жаропроч", "жаростойк", "никелев", "инконел", "inconel",
+            "титан", "вт6", "инструментальн", "пружинн", "подшипник"
+        ).any { workpiece.contains(it) } ||
+            Regex("(?:^|\\\\s)(у7|у8|у10|у12|9хс|х6вф|4хв2с)(?:$|\\\\s)").containsMatchIn(workpiece)
+
+        val nonGrayCastIron = listOf("белый чугун", "ковкий чугун", "высокопрочный чугун")
+            .any { workpiece.contains(it) } ||
+            Regex("(?:^|\\\\s)(вч|кч)\\\\s*\\\\d+").containsMatchIn(workpiece)
+
+        if (unsupportedMaterial || nonGrayCastIron) return null
 
         val family = classifyWorkpiece(workpiece) ?: return null
         val cutterFamily = classifyCutter(cutter) ?: return null

@@ -29,7 +29,7 @@ The arithmetic and step-selection logic are unit-tested. A requested value is ne
 ## Limits of the quick estimate
 - Material/tool values are preliminary family-level starting points, not manufacturer-specific cutting data.
 - T15K6 is only paired with the generic carbon/alloy-steel profile. VK8 is limited to non-ferrous materials and specifically identified gray cast iron. Unsupported combinations produce no automatic preset.
-- High-strength aluminium/beryllium bronzes are not assigned the generic bronze profile.
+- High-strength/special bronzes, heat-resistant/nickel/titanium alloys, tool/spring/bearing steels and non-gray cast irons are not assigned the generic family profiles.
 - HSS and carbide end-mill feed per tooth is capped by the published lower-end diameter bands. For HSS/HSS-E on structural steel and identified gray cast iron, the R6M5 TIZ table's lowest feed value per diameter is also used as an additional conservative cap. These end-mill bands do not constitute insert-head or disk-mill maker data.
 - HSS-E currently uses conservative HSS starting values; there is no separate HSS-E table in this quick profile.
 - The calculator still does not determine the exact alloy/temper, cutter geometry/coating, effective cutting diameter (Dcap), radial/axial engagement, full-slot/axial-plunge reduction, tool overhang, power or torque. For ball-nose/round-insert cutters, Dcap can differ from nominal D. Use the actual effective tooth count Zc and verify maker data and machine limits before machining.
