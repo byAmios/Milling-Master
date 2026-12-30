@@ -256,6 +256,17 @@ class SpecialMillingPresetSelectorTest {
     }
 
     @Test
+    fun grayIronCuttingSpeedUsesKvHardnessRowSeparatelyFromKNPower() {
+        val preset = SpecialMillingPresetSelector.select(
+            MillingCutterKind.INDEXABLE_FACE_MILL,
+            "Чугун СЧ20", "ВК8", 100.0, 8, 40.0, 3.0, 200
+        )!!
+
+        // HB 200 -> about 1961 MPa; conservative kV is min(1.3, 1.1) = 1.1.
+        assertEquals(123.0 * 1.1 * 0.8 * 0.8 * 1.15, preset.cuttingSpeedMMin, 1e-9)
+    }
+
+    @Test
     fun grayIronReferencePowerUsesSeparateTableHardnessCorrection() {
         val preset = SpecialMillingPresetSelector.select(
             MillingCutterKind.INDEXABLE_FACE_MILL,
