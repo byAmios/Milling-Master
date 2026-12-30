@@ -57,7 +57,8 @@ object QuickMillingPresetSelector {
         val family = classifyWorkpiece(workpiece) ?: return null
         val cutterFamily = classifyCutter(cutter) ?: return null
 
-        val isGrayCastIron = workpiece.contains("сер") ||
+        val isGrayCastIron = listOf("серый", "серого", "серых", "gray cast", "grey cast")
+            .any { workpiece.contains(it) } ||
             Regex("сч\\s*\\d+").containsMatchIn(workpiece)
 
         val compatible = when (cutterFamily) {
