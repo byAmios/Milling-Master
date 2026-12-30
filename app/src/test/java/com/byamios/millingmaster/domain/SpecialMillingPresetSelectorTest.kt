@@ -198,7 +198,7 @@ class SpecialMillingPresetSelectorTest {
         val expectedVc = 382.0 * 1.0 * 1.0 * 0.8 * 0.9 * 1.1 * 0.85 * 1.0
         assertEquals(expectedVc, preset.cuttingSpeedMMin, 1e-9)
         assertEquals(0.08, preset.feedPerToothMm, 0.0)
-        assertEquals(4.6 * 0.8 * 0.9, preset.referenceCuttingPowerKw!!, 1e-9)
+        assertEquals(4.6 * 0.8 * 0.9 * 0.9, preset.referenceCuttingPowerKw!!, 1e-9)
     }
 
     @Test
@@ -210,7 +210,7 @@ class SpecialMillingPresetSelectorTest {
 
         val expectedVc = 382.0 * 1.0 * 1.0 * 0.8 * 0.9 * 1.1 * 0.85
         assertEquals(expectedVc, preset.cuttingSpeedMMin, 1e-9)
-        assertEquals(4.6 * 1.4 * 0.9, preset.referenceCuttingPowerKw!!, 1e-9)
+        assertEquals(4.6 * 1.4 * 0.9 * 0.9, preset.referenceCuttingPowerKw!!, 1e-9)
     }
 
     @Test
@@ -252,7 +252,7 @@ class SpecialMillingPresetSelectorTest {
         assertEquals(expectedVc, vk8.cuttingSpeedMMin, 1e-9)
         assertEquals(expectedVc * 1.2, vk6.cuttingSpeedMMin, 1e-9)
         assertEquals(0.18, vk8.feedPerToothMm, 0.0)
-        assertEquals(3.2 * 0.8 * 0.9, vk8.referenceCuttingPowerKw!!, 1e-9)
+        assertEquals(3.2 * 0.8 * 0.9 * 0.8, vk8.referenceCuttingPowerKw!!, 1e-9)
     }
 
     @Test
@@ -273,7 +273,7 @@ class SpecialMillingPresetSelectorTest {
             "Чугун СЧ20", "ВК8", 100.0, 8, 40.0, 3.0, 200
         )!!
 
-        assertEquals(3.2 * 0.8 * 0.93, preset.referenceCuttingPowerKw!!, 1e-9)
+        assertEquals(3.2 * 0.8 * 0.93 * 0.8, preset.referenceCuttingPowerKw!!, 1e-9)
     }
 
     @Test
@@ -290,10 +290,10 @@ class SpecialMillingPresetSelectorTest {
         val baseAt200 = 382.0 * 0.8 * 0.9 * 1.1 * 0.85
         val baseBelow200 = 356.0 * 0.8 * 0.8 * 0.9 * 1.1 * 0.85
         assertEquals(baseAt200, at200.cuttingSpeedMMin, 1e-9)
-        assertEquals(4.6 * 0.8 * 0.9, at200.referenceCuttingPowerKw!!, 1e-9)
+        assertEquals(4.6 * 0.8 * 0.9 * 0.9, at200.referenceCuttingPowerKw!!, 1e-9)
         // The 09Г2С factor brings the corrected Vc below 200 m/min.
         assertEquals(baseBelow200, below200.cuttingSpeedMMin, 1e-9)
-        assertEquals(8.3 * 0.8 * 0.95, below200.referenceCuttingPowerKw!!, 1e-9)
+        assertEquals(8.3 * 0.8 * 0.95 * 0.9, below200.referenceCuttingPowerKw!!, 1e-9)
     }
 
     @Test
@@ -311,7 +311,7 @@ class SpecialMillingPresetSelectorTest {
         assertEquals(expectedVc, vk8.cuttingSpeedMMin, 1e-9)
         assertEquals(expectedVc * 1.2, vk6.cuttingSpeedMMin, 1e-9)
         assertEquals(0.05, vk8.feedPerToothMm, 0.0)
-        assertEquals(1.9 * 0.8, vk8.referenceCuttingPowerKw!!, 1e-9)
+        assertEquals(1.9 * 0.8 * 0.95, vk8.referenceCuttingPowerKw!!, 1e-9)
         assertNull(SpecialMillingPresetSelector.select(
             MillingCutterKind.INDEXABLE_FACE_MILL,
             "Алюминий", "ВК8", 100.0, 8, 40.0, 1.5
@@ -321,6 +321,6 @@ class SpecialMillingPresetSelectorTest {
             "Алюминий Д16Т", "ВК8", 100.0, 8, 60.0, 1.5
         )!!
         assertEquals(668.0 * 0.85 * 0.8 * 0.95, sixTenths.cuttingSpeedMMin, 1e-9)
-        assertEquals(3.0 * 0.8, sixTenths.referenceCuttingPowerKw!!, 1e-9)
+        assertEquals(3.0 * 0.8 * 0.95, sixTenths.referenceCuttingPowerKw!!, 1e-9)
     }
 }
