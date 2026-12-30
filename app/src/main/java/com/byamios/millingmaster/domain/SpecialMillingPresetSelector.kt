@@ -199,22 +199,22 @@ object SpecialMillingPresetSelector {
             grade.equals("ВК8", ignoreCase = true) && isGrayCastIron(normalized) -> {
                 val cell = grayIronFace[ratioKey]?.get(depth) ?: return null
                 QuickMillingPreset(
-                    cuttingSpeedMMin = cell.vc,
+                    cuttingSpeedMMin = cell.vc * 0.86 * 0.8 * 0.8 * 1.15,
                     feedPerToothMm = 0.18,
                     workpieceLabel = "Серый чугун",
                     cutterLabel = "торцевая головка со сменными пластинами ВК8",
-                    calculationNote = "Основа — таблица 6.12 Косовского для серого чугуна, справочные B/D и ap, fz=0,18. Проверь фактическую твёрдость чугуна и угол головки: таблица требует поправок под конкретные условия.",
+                    calculationNote = "Основа — таблица 6.12 Косовского, B/D и ap заданы точно, fz=0,18. Скорость снижена консервативными коэффициентами: твёрдость около верхней границы профиля 0,86; получистовая обработка 0,8; угол 90° — 0,8; головка с МНП — 1,15; без СОЖ — 1,0. Мощность/момент не проверяются.",
                     sourceLabel = "Косовский, таблица 6.12"
                 )
             }
             grade.equals("ВК6", ignoreCase = true) && isGrayCastIron(normalized) -> {
                 val cell = grayIronFace[ratioKey]?.get(depth) ?: return null
                 QuickMillingPreset(
-                    cuttingSpeedMMin = cell.vc * 1.2,
+                    cuttingSpeedMMin = cell.vc * 0.86 * 0.8 * 0.8 * 1.15 * 1.2,
                     feedPerToothMm = 0.18,
                     workpieceLabel = "Серый чугун",
                     cutterLabel = "торцевая головка со сменными пластинами ВК6",
-                    calculationNote = "Основа — таблица 6.12 Косовского для серого чугуна, справочные B/D и ap, fz=0,18. Применён табличный коэффициент ВК6 1,2 к скорости. Проверь фактическую твёрдость чугуна и угол головки.",
+                    calculationNote = "Основа — таблица 6.12 Косовского, B/D и ap заданы точно, fz=0,18. Скорость снижена по твёрдости около верхней границы профиля (0,86), получистовой обработке (0,8), углу 90° (0,8), головке с МНП (1,15), без СОЖ (1,0); затем применён табличный коэффициент ВК6 1,2. Мощность/момент не проверяются.",
                     sourceLabel = "Косовский, таблица 6.12 и коэффициент марки ВК6"
                 )
             }
@@ -223,11 +223,11 @@ object SpecialMillingPresetSelector {
                 val cell = aluminiumFace[ratioKey]?.get(depth) ?: return null
                 val gradeFactor = if (grade.equals("ВК6", ignoreCase = true)) 1.2 else 1.0
                 QuickMillingPreset(
-                    cuttingSpeedMMin = cell.vc * 0.85 * gradeFactor,
+                    cuttingSpeedMMin = cell.vc * 0.85 * 0.8 * 0.95 * gradeFactor,
                     feedPerToothMm = 0.05,
                     workpieceLabel = "Алюминиевый сплав",
                     cutterLabel = "торцевая головка со сменными пластинами из ВК6/ВК8",
-                    calculationNote = "Основа — таблица 6.13 Косовского для справочных B/D и ap, fz=0,05. Использован понижающий коэффициент 0,85 для распространённых алюминиевых сплавов; для ВК6 дополнительно применён табличный коэффициент марки 1,2.",
+                    calculationNote = "Основа — таблица 6.13 Косовского, B/D и ap заданы точно, fz=0,05. Применены коэффициенты распространённого алюминиевого сплава 0,85, получистовой обработки 0,8, угла 90° — 0,95; для ВК6 дополнительно табличный коэффициент 1,2. Это предварительная оценка без проверки мощности/момента.",
                     sourceLabel = "Косовский, таблица 6.13"
                 )
             }
