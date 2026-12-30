@@ -96,16 +96,18 @@ object QuickMillingPresetSelector {
         }
 
         val useR6M5LowerCap = cutterFamily == CutterFamily.HSS || cutterFamily == CutterFamily.HSS_E
-        val feedPerTooth = if (
-            cutterFamily == CutterFamily.HSS || cutterFamily == CutterFamily.HSS_E
-        ) {
-            diameterMm
-                ?.takeIf { it.isFinite() && it > 0.0 }
-                ?.let { diameterAwareHssFeed(family, isGrayCastIron, useR6M5LowerCap, it, values.second) }
-                ?: values.second
-        } else {
-            values.second
-        }
+        val feedPerTooth = diameterMm
+            ?.takeIf { it.isFinite() && it > 0.0 }
+            ?.let {
+                diameterAwareEndMillFeed(
+                    family = family,
+                    isGrayCastIron = isGrayCastIron,
+                    useR6M5LowerCap = useR6M5LowerCap,
+                    diameterMm = it,
+                    baseFeedPerToothMm = values.second
+                )
+            }
+            ?: values.second
 
         val cutterLabel = when (cutterFamily) {
             CutterFamily.HSS -> "быстрорежущая сталь Р6М5/HSS"
@@ -141,12 +143,12 @@ object QuickMillingPresetSelector {
     }
 
     /**
-     * Clarkson-Osborn gives lower-end HSS end-mill feed bands by diameter.
-     * For the R6M5 steel/gray-iron rows, TIZ gives a more conservative,
-     * engagement-dependent table; the minimum value across its four h/t
-     * columns is used as the feed cap.
+     * Clarkson-Osborn publishes lower-end feed bands by diameter for both
+     * HSS and carbide end mills. For R6M5/HSS-E on structural steel and gray
+     * iron, TIZ gives a more conservative engagement-dependent table; the
+     * minimum value across its four h/t columns is used as an additional cap.
      */
-    private fun diameterAwareHssFeed(
+    private fun diameterAwareEndMillFeed(
         family: WorkpieceFamily,
         isGrayCastIron: Boolean,
         useR6M5LowerCap: Boolean,

@@ -74,6 +74,9 @@ class QuickMillingPresetTest {
         val steel4 = QuickMillingPresetSelector.select("Сталь 45", "Р6М5", 4.0)!!
         val steel8 = QuickMillingPresetSelector.select("Сталь 45", "Р6М5", 8.0)!!
         val steel16 = QuickMillingPresetSelector.select("Сталь 45", "Р6М5", 16.0)!!
+        val vk8Copper2 = QuickMillingPresetSelector.select("Медь М1", "ВК8", 2.0)!!
+        val vk8Aluminium8 = QuickMillingPresetSelector.select("Алюминий", "ВК8", 8.0)!!
+        val tkSteel8 = QuickMillingPresetSelector.select("Сталь 45", "Т15К6", 8.0)!!
         val grayIron8 = QuickMillingPresetSelector.select("Чугун СЧ20", "Р6М5", 8.0)!!
 
         assertEquals(0.0127, copper2.feedPerToothMm, 0.0000001)
@@ -86,6 +89,9 @@ class QuickMillingPresetTest {
         assertEquals(0.008, steel4.feedPerToothMm, 0.0000001)
         assertEquals(0.015, steel8.feedPerToothMm, 0.0000001)
         assertEquals(0.025, steel16.feedPerToothMm, 0.0000001)
+        assertEquals(0.0127, vk8Copper2.feedPerToothMm, 0.0000001)
+        assertEquals(0.0381, vk8Aluminium8.feedPerToothMm, 0.0000001)
+        assertEquals(0.0381, tkSteel8.feedPerToothMm, 0.0000001)
         assertEquals(0.020, grayIron8.feedPerToothMm, 0.0000001)
     }
 
