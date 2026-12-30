@@ -218,21 +218,21 @@ class SpecialMillingPresetSelectorTest {
     }
 
     @Test
-    fun missingHardnessUsesLowestTableFactorsForT15K6AndGrayIron() {
+    fun missingHardnessUsesLowestFactorsWithinSupportedRangeForT15K6AndGrayIron() {
         val t15 = SpecialMillingPresetSelector.select(
             MillingCutterKind.INDEXABLE_FACE_MILL,
             "Сталь 45", "Т15К6", 100.0, 8, 40.0, 1.5
         )!!
-        val t15Vc = 382.0 * 0.65 * 0.8 * 0.9 * 1.1 * 0.85
+        val t15Vc = 382.0 * 0.8 * 0.8 * 0.9 * 1.1 * 0.85
         assertEquals(t15Vc, t15.cuttingSpeedMMin, 1e-9)
-        assertEquals(4.6 * 0.8 * 0.74 * 0.95 * 0.9, t15.referenceCuttingPowerKw!!, 1e-9)
+        assertEquals(4.6 * 0.8 * 0.86 * 0.95 * 0.9, t15.referenceCuttingPowerKw!!, 1e-9)
 
         val cast = SpecialMillingPresetSelector.select(
             MillingCutterKind.INDEXABLE_FACE_MILL,
             "Чугун СЧ20", "ВК8", 100.0, 8, 40.0, 3.0
         )!!
-        assertEquals(123.0 * 0.74 * 0.8 * 0.8 * 1.15, cast.cuttingSpeedMMin, 1e-9)
-        assertEquals(3.2 * 0.8 * 0.8 * 0.8, cast.referenceCuttingPowerKw!!, 1e-9)
+        assertEquals(123.0 * 0.86 * 0.8 * 0.8 * 1.15, cast.cuttingSpeedMMin, 1e-9)
+        assertEquals(3.2 * 0.8 * 0.9 * 0.8, cast.referenceCuttingPowerKw!!, 1e-9)
     }
 
     @Test
@@ -295,12 +295,12 @@ class SpecialMillingPresetSelectorTest {
             "Чугун СЧ20", "ВК6", 100.0, 8, 40.0, 3.0
         )!!
 
-        val expectedVc = 123.0 * 0.74 * 0.8 * 0.8 * 1.15
+        val expectedVc = 123.0 * 0.86 * 0.8 * 0.8 * 1.15
         assertEquals(expectedVc, vk8.cuttingSpeedMMin, 1e-9)
         assertEquals(expectedVc * 1.2, vk6.cuttingSpeedMMin, 1e-9)
         assertEquals(0.18, vk8.feedPerToothMm, 0.0)
-        assertEquals(3.2 * 0.8 * 0.8 * 0.8, vk8.referenceCuttingPowerKw!!, 1e-9)
-        assertEquals(3.2 * 0.8 * 0.8 * 0.8, vk6.referenceCuttingPowerKw!!, 1e-9)
+        assertEquals(3.2 * 0.8 * 0.9 * 0.8, vk8.referenceCuttingPowerKw!!, 1e-9)
+        assertEquals(3.2 * 0.8 * 0.9 * 0.8, vk6.referenceCuttingPowerKw!!, 1e-9)
     }
 
     @Test
