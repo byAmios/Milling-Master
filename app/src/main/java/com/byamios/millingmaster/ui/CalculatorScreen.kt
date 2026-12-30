@@ -420,6 +420,18 @@ fun CalculatorScreen(padding: PaddingValues) {
                         )
                     }
 
+                    preset.referenceCuttingPowerKw?.let { power ->
+                        DetailValue(
+                            label = "N резания по справочнику",
+                            value = "${power.formatNumber()} кВт"
+                        )
+                        Text(
+                            "Это расчётная мощность резания из табличной модели, а не мощность двигателя станка. Запас мощности и КПД привода отдельно не проверяются.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
                     if (!hasConfirmedStepTables) {
                         NoticeText(
                             title = "Ступени станка не внесены",
