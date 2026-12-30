@@ -83,7 +83,7 @@ fun CalculatorScreen(padding: PaddingValues) {
         listOf(it.name, it.grade, it.groupName).filter(String::isNotBlank).joinToString(" ")
     }.orEmpty()
     val preset = if (material == null) null else
-        QuickMillingPresetSelector.select(workpieceDescription, selectedCutterMaterial, diameter)
+        QuickMillingPresetSelector.select(workpieceDescription, selectedCutterMaterial, diameter, material.hardnessHB)
 
     val isFu400R = MachineStepSelector.isFu400R(machine?.name, machine?.model)
     val is6T13 = MachineStepSelector.is6T13_29(machine?.name, machine?.model)
@@ -122,6 +122,8 @@ fun CalculatorScreen(padding: PaddingValues) {
     val calculationIssue = when {
         machine == null -> "Добавь станок в каталоге «Станки»."
         material == null -> "Добавь материал заготовки в каталоге «Материалы»."
+        preset == null && material.hardnessHB != null && material.hardnessHB > 250 ->
+            "Твёрдость выше 250 HB: общий усреднённый профиль отключён. Нужны данные для точной марки и состояния материала."
         preset == null -> "Для этой пары заготовки и фрезы нет подходящего стартового профиля. Проверь марку материала и совместимость режущего сплава."
         diameter == null -> "Введи диаметр фрезы больше нуля."
         teeth == null -> "Введи число режущих зубьев больше нуля."
@@ -342,7 +344,7 @@ fun CalculatorScreen(padding: PaddingValues) {
                     }
 
                     Text(
-                        "Стартовая оценка, не паспортный режим. Не учтены точная марка/твёрдость сплава, геометрия и покрытие фрезы, вылет, радиальное/осевое зацепление, полный паз, мощность и крутящий момент. Для полного паза и осевого врезания подачу проверь отдельно по каталогу изготовителя.",
+                        "Стартовая оценка, не паспортный режим. Не учтены точная марка/термообработка, геометрия и покрытие фрезы, вылет, радиальное/осевое зацепление, полный паз, мощность и крутящий момент. Для полного паза и осевого врезания подачу проверь отдельно по каталогу изготовителя. При HB выше 250 общий профиль не применяется.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

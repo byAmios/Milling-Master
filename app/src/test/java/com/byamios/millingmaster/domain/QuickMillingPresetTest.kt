@@ -65,6 +65,7 @@ class QuickMillingPresetTest {
     @Test
     fun adjustsHssFeedForToolDiameter() {
         val copper2 = QuickMillingPresetSelector.select("Медь М1", "Р6М5", 2.0)!!
+        val copper3 = QuickMillingPresetSelector.select("Медь М1", "Р6М5", 3.0)!!
         val copper4 = QuickMillingPresetSelector.select("Медь М1", "Р6М5", 4.0)!!
         val aluminium6 = QuickMillingPresetSelector.select("Алюминий", "Р6М5", 6.0)!!
         val steel2 = QuickMillingPresetSelector.select("Сталь 45", "Р6М5", 2.0)!!
@@ -74,6 +75,7 @@ class QuickMillingPresetTest {
         val grayIron8 = QuickMillingPresetSelector.select("Чугун СЧ20", "Р6М5", 8.0)!!
 
         assertEquals(0.0127, copper2.feedPerToothMm, 0.0000001)
+        assertEquals(0.0127, copper3.feedPerToothMm, 0.0000001)
         assertEquals(0.0178, copper4.feedPerToothMm, 0.0000001)
         assertEquals(0.0254, aluminium6.feedPerToothMm, 0.0000001)
         assertEquals(0.003, steel2.feedPerToothMm, 0.0000001)
@@ -87,6 +89,17 @@ class QuickMillingPresetTest {
     fun leavesBaseFeedUnchangedWhenDiameterIsMissing() {
         val preset = QuickMillingPresetSelector.select("Медь М1", "Р6М5")!!
         assertEquals(0.03, preset.feedPerToothMm, 0.0)
+    }
+
+    @Test
+    fun blocksGenericPresetForHighHardnessMaterial() {
+        assertNull(QuickMillingPresetSelector.select("Сталь 45", "Р6М5", 16.0, 280))
+        assertNull(QuickMillingPresetSelector.select("Нержавеющая сталь", "Р6М5", 16.0, 300))
+        assertEquals(
+            22.0,
+            QuickMillingPresetSelector.select("Сталь 45", "Р6М5", 16.0, 250)!!.cuttingSpeedMMin,
+            0.0
+        )
     }
 
     @Test

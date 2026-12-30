@@ -36,8 +36,13 @@ object QuickMillingPresetSelector {
     fun select(
         workpieceDescription: String,
         cutterDescription: String,
-        diameterMm: Double? = null
+        diameterMm: Double? = null,
+        hardnessHB: Int? = null
     ): QuickMillingPreset? {
+        // Family-level values do not cover hardened/high-hardness stock.
+        // Clarkson's HSS table separates steel above 250 BHN into other bands.
+        if (hardnessHB != null && hardnessHB > 250) return null
+
         val workpiece = workpieceDescription.lowercase().replace('ё', 'е')
         val cutter = cutterDescription.lowercase().replace('ё', 'е')
 
@@ -148,9 +153,9 @@ object QuickMillingPresetSelector {
         baseFeedPerToothMm: Double
     ): Double {
         val diameterBandMinimum = when {
-            diameterMm <= 2.4 -> 0.0127
-            diameterMm <= 4.0 -> 0.0178
-            diameterMm <= 5.6 -> 0.0254
+            diameterMm <= 3.175 -> 0.0127
+            diameterMm <= 4.7625 -> 0.0178
+            diameterMm <= 6.35 -> 0.0254
             diameterMm <= 12.7 -> 0.0381
             diameterMm <= 25.4 -> 0.0508
             else -> 0.0635
@@ -159,20 +164,20 @@ object QuickMillingPresetSelector {
         val tizMinimum = if (isR6M5) {
             when {
                 family == WorkpieceFamily.STRUCTURAL_STEEL -> when {
-                    diameterMm <= 2.0 -> 0.003
-                    diameterMm <= 4.0 -> 0.008
-                    diameterMm <= 6.0 -> 0.010
-                    diameterMm <= 8.0 -> 0.015
-                    diameterMm <= 10.0 -> 0.025
+                    diameterMm < 4.0 -> 0.003
+                    diameterMm < 6.0 -> 0.008
+                    diameterMm < 8.0 -> 0.010
+                    diameterMm < 10.0 -> 0.015
+                    diameterMm < 12.0 -> 0.025
                     diameterMm <= 12.0 -> 0.030
                     else -> null
                 }
                 family == WorkpieceFamily.CAST_IRON && isGrayCastIron -> when {
-                    diameterMm <= 2.0 -> 0.006
-                    diameterMm <= 4.0 -> 0.010
-                    diameterMm <= 6.0 -> 0.015
-                    diameterMm <= 8.0 -> 0.020
-                    diameterMm <= 10.0 -> 0.025
+                    diameterMm < 4.0 -> 0.006
+                    diameterMm < 6.0 -> 0.010
+                    diameterMm < 8.0 -> 0.015
+                    diameterMm < 10.0 -> 0.020
+                    diameterMm < 12.0 -> 0.025
                     diameterMm <= 12.0 -> 0.035
                     else -> null
                 }
