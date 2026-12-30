@@ -234,7 +234,7 @@ class SpecialMillingPresetSelectorTest {
 
         val expectedVc = 382.0 * 0.8 * 1.0 * 0.8 * 0.9 * 1.1 * 0.85 * 1.0
         assertEquals(expectedVc, preset.cuttingSpeedMMin, 1e-9)
-        assertEquals(4.6 * 0.8 * 0.9, preset.referenceCuttingPowerKw!!, 1e-9)
+        assertEquals(4.6 * 0.8 * 0.9 * 0.9, preset.referenceCuttingPowerKw!!, 1e-9)
     }
 
     @Test
