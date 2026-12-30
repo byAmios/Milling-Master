@@ -198,7 +198,7 @@ class SpecialMillingPresetSelectorTest {
         val expectedVc = 382.0 * 1.0 * 1.0 * 0.8 * 0.9 * 1.1 * 0.85 * 1.0
         assertEquals(expectedVc, preset.cuttingSpeedMMin, 1e-9)
         assertEquals(0.08, preset.feedPerToothMm, 0.0)
-        assertEquals(4.6 * 0.8, preset.referenceCuttingPowerKw!!, 1e-9)
+        assertEquals(4.6 * 0.8 * 0.9, preset.referenceCuttingPowerKw!!, 1e-9)
     }
 
     @Test
@@ -210,7 +210,7 @@ class SpecialMillingPresetSelectorTest {
 
         val expectedVc = 382.0 * 1.0 * 1.0 * 0.8 * 0.9 * 1.1 * 0.85
         assertEquals(expectedVc, preset.cuttingSpeedMMin, 1e-9)
-        assertEquals(4.6 * 1.4, preset.referenceCuttingPowerKw!!, 1e-9)
+        assertEquals(4.6 * 1.4 * 0.9, preset.referenceCuttingPowerKw!!, 1e-9)
     }
 
     @Test
@@ -222,7 +222,7 @@ class SpecialMillingPresetSelectorTest {
 
         val expectedVc = 382.0 * 0.8 * 1.0 * 0.8 * 0.9 * 1.1 * 0.85 * 1.0
         assertEquals(expectedVc, preset.cuttingSpeedMMin, 1e-9)
-        assertEquals(4.6 * 0.8, preset.referenceCuttingPowerKw!!, 1e-9)
+        assertEquals(4.6 * 0.8 * 0.9, preset.referenceCuttingPowerKw!!, 1e-9)
     }
 
     @Test
@@ -277,6 +277,26 @@ class SpecialMillingPresetSelectorTest {
     }
 
     @Test
+    fun t15k6ReferencePowerUsesCuttingSpeedBandCorrection() {
+        val at200 = SpecialMillingPresetSelector.select(
+            MillingCutterKind.INDEXABLE_FACE_MILL,
+            "Сталь 45", "Т15К6", 100.0, 8, 40.0, 1.5, 200
+        )!!
+        val at150 = SpecialMillingPresetSelector.select(
+            MillingCutterKind.INDEXABLE_FACE_MILL,
+            "Сталь 45", "Т15К6", 100.0, 8, 40.0, 5.0, 200
+        )!!
+
+        val baseAt200 = 382.0 * 0.8 * 0.9 * 1.1 * 0.85
+        val baseAt150 = 339.0 * 0.8 * 0.9 * 1.1 * 0.85
+        assertEquals(baseAt200, at200.cuttingSpeedMMin, 1e-9)
+        assertEquals(4.6 * 0.8 * 0.9, at200.referenceCuttingPowerKw!!, 1e-9)
+        // Vc remains independently selected; N uses the table's <=200 m/min kN factor.
+        assertEquals(baseAt150, at150.cuttingSpeedMMin, 1e-9)
+        assertEquals(13.6 * 0.8 * 1.0 * 0.95, at150.referenceCuttingPowerKw!!, 1e-9)
+    }
+
+    @Test
     fun vk8AndVk6FaceProfilesUseAluminiumTable() {
         val vk8 = SpecialMillingPresetSelector.select(
             MillingCutterKind.INDEXABLE_FACE_MILL,
@@ -292,6 +312,16 @@ class SpecialMillingPresetSelectorTest {
         assertEquals(expectedVc * 1.2, vk6.cuttingSpeedMMin, 1e-9)
         assertEquals(0.05, vk8.feedPerToothMm, 0.0)
         assertEquals(1.9 * 0.8, vk8.referenceCuttingPowerKw!!, 1e-9)
+        assertNull(SpecialMillingPresetSelector.select(
+            MillingCutterKind.INDEXABLE_FACE_MILL,
+            "Алюминий", "ВК8", 100.0, 8, 40.0, 1.5
+        ))
+        val sixTenths = SpecialMillingPresetSelector.select(
+            MillingCutterKind.INDEXABLE_FACE_MILL,
+            "Алюминий Д16Т", "ВК8", 100.0, 8, 60.0, 1.5
+        )!!
+        assertEquals(668.0 * 0.85 * 0.8 * 0.95, sixTenths.cuttingSpeedMMin, 1e-9)
+        assertEquals(3.0 * 0.8, sixTenths.referenceCuttingPowerKw!!, 1e-9)
         assertNull(SpecialMillingPresetSelector.select(
             MillingCutterKind.INDEXABLE_FACE_MILL,
             "Алюминий Д16Т", "ВК8", 100.0, 8, 60.0, 1.5
