@@ -47,6 +47,8 @@ class QuickMillingPresetTest {
     @Test
     fun rejectsSpecialSteelAndNonGrayCastIronWithoutDedicatedProfiles() {
         assertNull(QuickMillingPresetSelector.select("Сталь ХН77ТЮР", "Р6М5", 16.0))
+        assertNull(QuickMillingPresetSelector.select("Сталь ШХ15", "Р6М5", 16.0))
+        assertNull(QuickMillingPresetSelector.select("Сталь У8А", "Р6М5", 16.0))
         assertNull(QuickMillingPresetSelector.select("Жаропрочная сталь", "Т15К6", 16.0))
         assertNull(QuickMillingPresetSelector.select("Инструментальная сталь У8", "Р6М5", 16.0))
         assertNull(QuickMillingPresetSelector.select("Сталь 60С2А", "Р6М5", 16.0))

@@ -57,11 +57,11 @@ object QuickMillingPresetSelector {
             "жаропроч", "жаростойк", "никелев", "инконел", "inconel",
             "титан", "вт6", "инструментальн", "пружинн", "подшипник"
         ).any { workpiece.contains(it) } ||
-            Regex("(?:^|\\\\s)(у7|у8|у10|у12|9хс|х6вф|4хв2с)(?:$|\\\\s)").containsMatchIn(workpiece)
+            Regex("(?:^|\\s)(?:у(?:7|8|10|12)[а-я]*|9хс|х6вф|4хв2с|60с2а|65г|шх15|хн\\d+[а-я0-9-]*)(?:$|\\s)").containsMatchIn(workpiece)
 
         val nonGrayCastIron = listOf("белый чугун", "ковкий чугун", "высокопрочный чугун")
             .any { workpiece.contains(it) } ||
-            Regex("(?:^|\\\\s)(вч|кч)\\\\s*\\\\d+").containsMatchIn(workpiece)
+            Regex("(?:^|\\s)(вч|кч)\\s*\\d+").containsMatchIn(workpiece)
 
         if (unsupportedMaterial || nonGrayCastIron) return null
 
