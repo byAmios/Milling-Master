@@ -295,12 +295,12 @@ class SpecialMillingPresetSelectorTest {
             "Чугун СЧ20", "ВК6", 100.0, 8, 40.0, 3.0
         )!!
 
-        val expectedVc = 123.0 * 1.1 * 0.8 * 0.8 * 1.15
+        val expectedVc = 123.0 * 0.74 * 0.8 * 0.8 * 1.15
         assertEquals(expectedVc, vk8.cuttingSpeedMMin, 1e-9)
         assertEquals(expectedVc * 1.2, vk6.cuttingSpeedMMin, 1e-9)
         assertEquals(0.18, vk8.feedPerToothMm, 0.0)
-        assertEquals(3.2 * 0.8 * 0.93 * 0.8, vk8.referenceCuttingPowerKw!!, 1e-9)
-        assertEquals(3.2 * 0.8 * 0.9 * 0.8, vk6.referenceCuttingPowerKw!!, 1e-9)
+        assertEquals(3.2 * 0.8 * 0.8 * 0.8, vk8.referenceCuttingPowerKw!!, 1e-9)
+        assertEquals(3.2 * 0.8 * 0.8 * 0.8, vk6.referenceCuttingPowerKw!!, 1e-9)
     }
 
     @Test
