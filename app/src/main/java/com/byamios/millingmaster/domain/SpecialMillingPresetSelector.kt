@@ -33,17 +33,19 @@ object SpecialMillingPresetSelector {
      * Feed: Kosovskiy, 4th ed., 2001, table 6.34.
      * Speed: table 6.38. Only geometries that overlap the two tables are
      * accepted. For D63/ap=8, Vc is the lower of the adjacent ap=5/10 rows;
-     * for D100/D125 ap=8, use the deeper ap=10 row. D100/D125 ap=5 is not
-     * supported because table 6.38 has no corresponding speed value.
+     * for D100/D125 ap=8, use the deeper ap=10 row. The listed D100/D125
+     * ap=5,15,20 values are read directly from table 6.38.
      * Table 6.38 is based on R6M5, steel HB 179..229 and its
      * stated tool-life periods; hardness/material corrections are applied
      * conservatively in selectDisk().
      */
     private val diskCells = listOf(
         DiskCell(63.0, 16, 5.0, 8.0, 8.0, 0.04, 33.0),
+        DiskCell(100.0, 20, 10.0, 16.0, 5.0, 0.05, 40.0),
         DiskCell(100.0, 20, 10.0, 16.0, 8.0, 0.04, 33.0),
         DiskCell(100.0, 20, 10.0, 16.0, 15.0, 0.03, 33.0),
         DiskCell(100.0, 20, 10.0, 16.0, 20.0, 0.03, 30.0),
+        DiskCell(125.0, 22, 8.0, 25.0, 5.0, 0.05, 40.0),
         DiskCell(125.0, 22, 8.0, 25.0, 8.0, 0.04, 32.0),
         DiskCell(125.0, 22, 8.0, 25.0, 15.0, 0.03, 33.0),
         DiskCell(125.0, 22, 8.0, 25.0, 20.0, 0.03, 30.0)
@@ -184,7 +186,7 @@ object SpecialMillingPresetSelector {
             feedPerToothMm = cell.feed,
             workpieceLabel = materialLabel,
             cutterLabel = "цельная трёхсторонняя дисковая фреза Р6М5",
-            calculationNote = "fz взята по нижней границе таблицы 6.34; Vc — по таблице 6.38 для паза при встречном фрезеровании. Для D63 поддерживается только ap=8 мм (базовая стойкость T=100 мин), Vc выбрана как меньшая из соседних строк ap=5 и 10 мм. Для D100/D125 поддерживаются ap=8/15/20 мм; для ap=8 взята строка ap=10 мм таблицы 6.38. ap=5 для D100/D125 не поддерживается: в таблице 6.38 нет скорости для этих диаметров при такой глубине. База скорости относится к стали HB 179–229; применён единый коэффициент материала/твёрдости из таблицы 6.43: $materialFactor. При неизвестной твёрдости взята более низкая полоса HB 229–269. Для плоских уступов этот профиль не рассчитан. Не применять к прорезным/отрезным дискам.",
+            calculationNote = "fz взята по нижней границе таблицы 6.34; Vc — по таблице 6.38 для паза при встречном фрезеровании. Для D63 поддерживается только ap=8 мм (базовая стойкость T=100 мин), Vc выбрана как меньшая из соседних строк ap=5 и 10 мм. Для D100/D125 поддерживаются ap=5/8/15/20 мм; для ap=8 взята более глубокая строка ap=10 мм таблицы 6.38 (консервативно), остальные скорости взяты из соответствующих строк. База скорости относится к стали HB 179–229; применён единый коэффициент материала/твёрдости из таблицы 6.43: $materialFactor. При неизвестной твёрдости взята более низкая полоса HB 229–269. Для плоских уступов этот профиль не рассчитан. Не применять к прорезным/отрезным дискам.",
             sourceLabel = "Косовский, таблицы 6.34, 6.38 и 6.43"
         )
     }
