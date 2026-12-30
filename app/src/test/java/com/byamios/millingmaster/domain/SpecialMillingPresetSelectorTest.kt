@@ -4,6 +4,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
+import org.junit.Assert.assertTrue
+import kotlin.math.PI
 
 class SpecialMillingPresetSelectorTest {
     @Test
@@ -301,6 +303,112 @@ class SpecialMillingPresetSelectorTest {
         // The 09Г2С factor brings the corrected Vc below 200 m/min.
         assertEquals(baseBelow200, below200.cuttingSpeedMMin, 1e-9)
         assertEquals(8.3 * 0.8 * 0.95 * 0.9, below200.referenceCuttingPowerKw!!, 1e-9)
+    }
+
+    @Test
+    fun allSpecialCutterProfilesRespectBothMachineStepTables() {
+        data class Scenario(
+            val name: String,
+            val diameter: Double,
+            val teeth: Int,
+            val preset: QuickMillingPreset
+        )
+
+        val scenarios = listOf(
+            Scenario(
+                "D63 solid disk",
+                63.0, 16,
+                SpecialMillingPresetSelector.select(
+                    MillingCutterKind.SOLID_THREE_SIDE_DISK,
+                    "Сталь 20", "Р6М5", 63.0, 16, 10.0, 8.0, 200
+                )!!
+            ),
+            Scenario(
+                "D100 solid disk",
+                100.0, 20,
+                SpecialMillingPresetSelector.select(
+                    MillingCutterKind.SOLID_THREE_SIDE_DISK,
+                    "Сталь 45", "Р6М5", 100.0, 20, 12.0, 20.0, 200
+                )!!
+            ),
+            Scenario(
+                "T15K6 face head",
+                100.0, 8,
+                SpecialMillingPresetSelector.select(
+                    MillingCutterKind.INDEXABLE_FACE_MILL,
+                    "Сталь 45", "Т15К6", 100.0, 8, 40.0, 1.5, 200
+                )!!
+            ),
+            Scenario(
+                "VK8 gray-iron face head",
+                100.0, 8,
+                SpecialMillingPresetSelector.select(
+                    MillingCutterKind.INDEXABLE_FACE_MILL,
+                    "Чугун СЧ20", "ВК8", 100.0, 8, 40.0, 3.0
+                )!!
+            ),
+            Scenario(
+                "VK6 aluminum face head",
+                100.0, 8,
+                SpecialMillingPresetSelector.select(
+                    MillingCutterKind.INDEXABLE_FACE_MILL,
+                    "Алюминий Д16Т", "ВК6", 100.0, 8, 40.0, 1.5
+                )!!
+            ),
+            Scenario(
+                "MPC30 face head",
+                100.0, 6,
+                SpecialMillingPresetSelector.select(
+                    MillingCutterKind.INDEXABLE_FACE_MILL,
+                    "Сталь 45", "MPC30", 100.0, 6, 30.0, 1.5
+                )!!
+            )
+        )
+
+        val machines = listOf(
+            MachineStepSelector.fu400RpmSteps to MachineStepSelector.fu400FeedSteps,
+            MachineStepSelector.machine6T13RpmSteps to MachineStepSelector.machine6T13FeedSteps
+        )
+
+        scenarios.forEach { scenario ->
+            machines.forEach { (rpmSteps, feedSteps) ->
+                val input = MillingInput(
+                    diameterMm = scenario.diameter,
+                    effectiveTeeth = scenario.teeth,
+                    cuttingSpeedMMin = scenario.preset.cuttingSpeedMMin,
+                    feedPerToothMm = scenario.preset.feedPerToothMm
+                )
+                val operatingPoint = MillingOperatingPointSelector.select(
+                    input, rpmSteps, feedSteps
+                )!!
+                val selected = operatingPoint.selectedResult
+                val selectedRpm = operatingPoint.selectedSpindleRpm
+
+                assertNotNull("${scenario.name}: selected RPM", selectedRpm)
+                assertNotNull("${scenario.name}: selected result", selected)
+                assertTrue(rpmSteps.contains(selectedRpm!!))
+                assertTrue(selected!!.rpm <= operatingPoint.theoreticalResult.rpmExact + 1e-9)
+                assertTrue(feedSteps.contains(selected.feedMmMin))
+                assertTrue(
+                    selected.feedMmMin <= operatingPoint.feedTargetAtSelectedRpm!! + 1e-9
+                )
+                assertEquals(
+                    selectedRpm * scenario.teeth * scenario.preset.feedPerToothMm,
+                    operatingPoint.feedTargetAtSelectedRpm,
+                    1e-9
+                )
+                assertEquals(
+                    PI * scenario.diameter * selectedRpm / 1000.0,
+                    selected.actualCuttingSpeedMMin,
+                    1e-9
+                )
+                val actualFz = selected.feedMmMin / (selectedRpm * scenario.teeth)
+                assertTrue(
+                    "${scenario.name}: actual fz exceeded target",
+                    actualFz <= scenario.preset.feedPerToothMm + 1e-12
+                )
+            }
+        }
     }
 
     @Test
