@@ -96,15 +96,12 @@ object SpecialMillingPresetSelector {
         )
     )
 
-    // Table 6.11 gives two separate tooth-count corrections: one for Vc,
-    // one for reference cutting power. Only printed Z values are accepted.
-    private val steelFaceSpeedByTeeth = mapOf(
-        8 to 1.0, 10 to 1.0, 12 to 1.0, 14 to 0.95,
-        16 to 0.95, 18 to 0.95, 20 to 0.93, 26 to 0.90
-    )
+    // Table 6.11 contains a single cutter-tooth correction for reference
+    // cutting power (kN). The separate Vc-by-Z row belongs to adjacent table
+    // 6.10 and must not be applied to this face-milling profile.
     private val steelFacePowerByTeeth = mapOf(
-        8 to 0.82, 10 to 1.0, 12 to 1.17, 14 to 1.38,
-        16 to 1.52, 18 to 1.70, 20 to 1.86, 26 to 2.30
+        5 to 0.5, 8 to 0.8, 10 to 1.0, 14 to 1.4, 16 to 1.6,
+        20 to 2.0, 24 to 2.4, 26 to 2.6, 30 to 3.0
     )
 
     // Table 6.12 power correction by number of face-mill teeth.
@@ -215,7 +212,6 @@ object SpecialMillingPresetSelector {
                 if (!isCarbonSteel(workpiece) && !isChromiumSteel(workpiece) && !isLowAlloySteel(workpiece)) return null
                 if (QuickMillingPresetSelector.select(workpiece, "Т15К6", diameter, hardness) == null) return null
                 val cell = steelFace[ratioKey]?.get(depth) ?: return null
-                val speedByTeeth = steelFaceSpeedByTeeth[teeth] ?: return null
                 val powerByTeeth = steelFacePowerByTeeth[teeth] ?: return null
                 val materialFactor = when {
                     isCarbonSteel(workpiece) -> 1.0
@@ -226,9 +222,10 @@ object SpecialMillingPresetSelector {
                 val hardnessFactor = hssFaceHardnessFactor(hardness) ?: return null
                 // Table 6.11: semi-finishing 0.8, 90-degree entry 0.9,
                 // insert-mounted head 1.1, dry cutting 0.85, T=120 min = 1.0.
-                // Table 6.11 applies distinct Z factors to Vc and power.
+                // Table 6.11 does not apply the adjacent table 6.10 Vc-by-Z
+                // factor. Its printed Z factor is used for cutting power only.
                 val vc = cell.vc * materialFactor * hardnessFactor *
-                    0.8 * 0.9 * 1.1 * 0.85 * speedByTeeth
+                    0.8 * 0.9 * 1.1 * 0.85
                 val powerHardnessFactor = steelFacePowerHardnessFactor(hardness) ?: return null
                 val referencePower = cell.powerKw * powerByTeeth * powerHardnessFactor
                 QuickMillingPreset(
@@ -242,7 +239,7 @@ object SpecialMillingPresetSelector {
                     cutterLabel = "торцевая головка со сменными пластинами Т15К6",
                     calculationNote = "Основа — таблица 6.11 Косовского, колонка fz=0,08. Для Vc учтены материал стали " +
                         materialFactor + ", твёрдость kV " + hardnessFactor +
-                        ", получистовая обработка 0,8, угол 90° — 0,9, головка с МНП — 1,1, сухое резание — 0,85, стойкость 120 мин — 1,0 и поправка Vc по Z=" + speedByTeeth + ". Для мощности применены отдельные коэффициенты kN по твёрдости и Z. " +
+                        ", получистовая обработка 0,8, угол 90° — 0,9, головка с МНП — 1,1, сухое резание — 0,85, стойкость 120 мин — 1,0. Для мощности применены отдельный коэффициент kN по твёрдости и табличный коэффициент по Z=" + powerByTeeth + ". Коэффициент Vc по Z из соседней таблицы 6.10 здесь не применяется. " +
                         "Мощность по таблице с поправкой на Z=" + teeth + " составляет около " +
                         String.format(java.util.Locale.US, "%.2f", referencePower) +
                         " кВт после поправок на HB и Z; это мощность резания, а не проверка двигателя станка.",
