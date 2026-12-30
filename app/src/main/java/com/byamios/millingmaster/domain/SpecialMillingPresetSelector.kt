@@ -276,7 +276,7 @@ object SpecialMillingPresetSelector {
                 val hardnessFactor = grayIronHardnessFactor(hardness) ?: return null
                 val vc = cell.vc * hardnessFactor * 0.8 * 0.8 * 1.15 * 1.2
                 val powerHardnessFactor = grayIronHardnessPowerFactor(hardness) ?: return null
-                val referencePower = cell.powerKw * powerByTeeth * powerHardnessFactor
+                val referencePower = cell.powerKw * powerByTeeth * powerHardnessFactor * 0.8
                 QuickMillingPreset(
                     cuttingSpeedMMin = vc,
                     feedPerToothMm = 0.18,
@@ -284,7 +284,7 @@ object SpecialMillingPresetSelector {
                     cutterLabel = "торцевая головка со сменными пластинами ВК6",
                     calculationNote = "Основа — таблица 6.12 Косовского, fz=0,18. Применены коэффициенты твёрдости " +
                         hardnessFactor + ", получистовой обработки 0,8, угла 90° — 0,8, головки с МНП — 1,15, ВК6 — 1,2; без СОЖ и стойкость 120 мин — 1,0. " +
-                        "Табличная оценка мощности после поправок kN по HB и числу зубьев Z=" + teeth + ": " +
+                        "Табличная оценка мощности после поправок kN по HB, числу зубьев Z=" + teeth + " и углу 90° (kNφ=0,8): " +
                         String.format(java.util.Locale.US, "%.2f", referencePower) +
                         " кВт. Принята поверхность без корки; это не проверка мощности двигателя станка.",
                     sourceLabel = "Косовский, таблица 6.12 и поправочные коэффициенты"
