@@ -230,7 +230,7 @@ object SpecialMillingPresetSelector {
                 val powerHardnessFactor = steelFacePowerHardnessFactor(hardness) ?: return null
                 val powerSpeedFactor = steelFacePowerSpeedFactor(vc) ?: return null
                 val referencePower = cell.powerKw * powerByTeeth *
-                    powerHardnessFactor * powerSpeedFactor
+                    powerHardnessFactor * powerSpeedFactor * 0.9
                 QuickMillingPreset(
                     cuttingSpeedMMin = vc,
                     feedPerToothMm = 0.08,
@@ -242,11 +242,11 @@ object SpecialMillingPresetSelector {
                     cutterLabel = "торцевая головка со сменными пластинами Т15К6",
                     calculationNote = "Основа — таблица 6.11 Косовского, колонка fz=0,08. Для Vc учтены материал стали " +
                         materialFactor + ", твёрдость kV " + hardnessFactor +
-                        ", получистовая обработка 0,8, угол 90° — 0,9, головка с МНП — 1,1, сухое резание — 0,85, стойкость 120 мин — 1,0. Для мощности применены отдельный коэффициент kN по твёрдости и табличный коэффициент по Z=" + powerByTeeth + ". Коэффициент Vc по Z из соседней таблицы 6.10 здесь не применяется. " +
+                        ", получистовая обработка 0,8, угол 90° — 0,9, головка с МНП — 1,1, сухое резание — 0,85, стойкость 120 мин — 1,0. Для мощности применены kN по твёрдости, Z, фактической Vc и угол 90° (kNφ=0,9). Коэффициент Vc по Z из соседней таблицы 6.10 здесь не применяется. " +
                         "Мощность по таблице с поправкой на Z=" + teeth + " составляет около " +
                         String.format(java.util.Locale.US, "%.2f", referencePower) +
                         " кВт после поправок kN по HB, Z и фактической Vc (" + powerSpeedFactor +
-                        "); это мощность резания, а не проверка двигателя станка.",
+                        ") и kNφ=0,9; это мощность резания, а не проверка двигателя станка.",
                     sourceLabel = "Косовский, таблица 6.11 и поправочные коэффициенты"
                 ).copy(referenceCuttingPowerKw = referencePower)
             }
@@ -256,7 +256,7 @@ object SpecialMillingPresetSelector {
                 val hardnessFactor = grayIronHardnessFactor(hardness) ?: return null
                 val vc = cell.vc * hardnessFactor * 0.8 * 0.8 * 1.15
                 val powerHardnessFactor = grayIronHardnessPowerFactor(hardness) ?: return null
-                val referencePower = cell.powerKw * powerByTeeth * powerHardnessFactor
+                val referencePower = cell.powerKw * powerByTeeth * powerHardnessFactor * 0.8
                 QuickMillingPreset(
                     cuttingSpeedMMin = vc,
                     feedPerToothMm = 0.18,
@@ -296,7 +296,7 @@ object SpecialMillingPresetSelector {
                 val powerByTeeth = aluminiumPowerByTeeth[teeth] ?: return null
                 val gradeFactor = if (grade.equals("ВК6", ignoreCase = true)) 1.2 else 1.0
                 val vc = cell.vc * 0.85 * 0.8 * 0.95 * gradeFactor
-                val referencePower = cell.powerKw * powerByTeeth
+                val referencePower = cell.powerKw * powerByTeeth * 0.95
                 QuickMillingPreset(
                     cuttingSpeedMMin = vc,
                     feedPerToothMm = 0.05,
@@ -305,7 +305,7 @@ object SpecialMillingPresetSelector {
                     calculationNote = "Основа — таблица 6.13 Косовского, fz=0,05. Использованы консервативные условия: коэффициент сплава 0,85, получистовая обработка 0,8, угол 90° — 0,95, " +
                         grade.uppercase() + " — " + gradeFactor + ", стойкость 120 мин — 1,0. Мощность по таблице с поправкой на Z=" +
                         teeth + " около " + String.format(java.util.Locale.US, "%.2f", referencePower) +
-                        " кВт. Принята поверхность без корки; мощность двигателя станка отдельно не проверяется.",
+                        " кВт после kNφ=0,95 для угла 90°. Принята поверхность без корки; мощность двигателя станка отдельно не проверяется.",
                     sourceLabel = "Косовский, таблица 6.13 и поправочные коэффициенты"
                 ).copy(referenceCuttingPowerKw = referencePower)
             }
