@@ -53,6 +53,11 @@ class SpecialMillingPresetSelectorTest {
             MillingCutterKind.SOLID_THREE_SIDE_DISK,
             "Сталь 45", "Р6М5", 100.0, 20, 12.0, 15.0, 200
         )!!
+        val d100BoundaryWidthReject = SpecialMillingPresetSelector.select(
+            MillingCutterKind.SOLID_THREE_SIDE_DISK,
+            "Сталь 45", "Р6М5", 100.0, 20, 9.99, 5.0, 200
+        )
+        assertNull(d100BoundaryWidthReject)
         val carbon170 = SpecialMillingPresetSelector.select(
             MillingCutterKind.SOLID_THREE_SIDE_DISK,
             "Сталь 45", "Р6М5", 100.0, 20, 12.0, 15.0, 170
@@ -91,14 +96,18 @@ class SpecialMillingPresetSelectorTest {
             MillingCutterKind.SOLID_THREE_SIDE_DISK,
             "Сталь 45", "Р6М5", 100.0, 20, 12.0, 7.0, 200
         ))
-        assertNull(SpecialMillingPresetSelector.select(
+        val d100Ap5 = SpecialMillingPresetSelector.select(
             MillingCutterKind.SOLID_THREE_SIDE_DISK,
             "Сталь 45", "Р6М5", 100.0, 20, 12.0, 5.0, 200
-        ))
-        assertNull(SpecialMillingPresetSelector.select(
+        )!!
+        val d125Ap5 = SpecialMillingPresetSelector.select(
             MillingCutterKind.SOLID_THREE_SIDE_DISK,
             "Сталь 45", "Р6М5", 125.0, 22, 12.0, 5.0, 200
-        ))
+        )!!
+        assertEquals(40.0, d100Ap5.cuttingSpeedMMin, 0.0)
+        assertEquals(0.05, d100Ap5.feedPerToothMm, 0.0)
+        assertEquals(40.0, d125Ap5.cuttingSpeedMMin, 0.0)
+        assertEquals(0.05, d125Ap5.feedPerToothMm, 0.0)
         assertNull(SpecialMillingPresetSelector.select(
             MillingCutterKind.SOLID_THREE_SIDE_DISK,
             "Сталь 60С2А", "Р6М5", 100.0, 20, 12.0, 20.0, 200
@@ -425,6 +434,91 @@ class SpecialMillingPresetSelectorTest {
                     actualFz <= scenario.preset.feedPerToothMm + 1e-12
                 )
             }
+        }
+    }
+
+    @Test
+    fun everyT15K6FaceTableCellMatchesBookAtFz008() {
+        val cases = listOf(
+            Triple(0.4, 1.5, 382.0 to 4.6),
+            Triple(0.4, 3.0, 356.0 to 8.3),
+            Triple(0.4, 5.0, 339.0 to 13.6),
+            Triple(0.4, 8.0, 323.0 to 20.8),
+            Triple(0.6, 1.5, 352.0 to 6.6),
+            Triple(0.6, 3.0, 328.0 to 12.4),
+            Triple(0.6, 5.0, 312.0 to 19.7),
+            Triple(0.6, 8.0, 298.0 to 30.0),
+            Triple(0.8, 1.5, 332.0 to 8.6),
+            Triple(0.8, 3.0, 310.0 to 16.1),
+            Triple(0.8, 5.0, 295.0 to 25.5),
+            Triple(0.8, 8.0, 281.0 to 38.9)
+        )
+        cases.forEach { (ratio, ap, cell) ->
+            val preset = SpecialMillingPresetSelector.select(
+                MillingCutterKind.INDEXABLE_FACE_MILL,
+                "Сталь 45", "Т15К6", 100.0, 8, ratio * 100.0, ap, 200
+            )!!
+            val expectedVc = cell.first * 0.8 * 0.9 * 1.1 * 0.85
+            val kNBySpeed = if (expectedVc <= 200.0) 0.95 else 0.90
+            val expectedPower = cell.second * 0.8 * 1.0 * kNBySpeed * 0.9
+            assertEquals("T15K6 B/D=$ratio ap=$ap Vc", expectedVc, preset.cuttingSpeedMMin, 1e-9)
+            assertEquals("T15K6 B/D=$ratio ap=$ap N", expectedPower, preset.referenceCuttingPowerKw!!, 1e-9)
+        }
+    }
+
+    @Test
+    fun everyVk8GrayCastIronFaceTableCellMatchesBookAtFz018() {
+        val cases = listOf(
+            Triple(0.4, 1.5, 137.0 to 1.9),
+            Triple(0.4, 3.0, 123.0 to 3.2),
+            Triple(0.4, 5.0, 114.0 to 4.7),
+            Triple(0.4, 8.0, 106.0 to 6.7),
+            Triple(0.6, 1.5, 126.0 to 2.7),
+            Triple(0.6, 3.0, 114.0 to 4.6),
+            Triple(0.6, 5.0, 105.0 to 6.8),
+            Triple(0.6, 8.0, 98.0 to 9.7),
+            Triple(0.8, 1.5, 119.0 to 3.5),
+            Triple(0.8, 3.0, 107.0 to 6.0),
+            Triple(0.8, 5.0, 99.0 to 8.8),
+            Triple(0.8, 8.0, 92.0 to 12.6)
+        )
+        cases.forEach { (ratio, ap, cell) ->
+            val preset = SpecialMillingPresetSelector.select(
+                MillingCutterKind.INDEXABLE_FACE_MILL,
+                "Чугун СЧ20", "ВК8", 100.0, 8, ratio * 100.0, ap, 200
+            )!!
+            val expectedVc = cell.first * 1.1 * 0.8 * 0.8 * 1.15
+            val expectedPower = cell.second * 0.8 * 0.93 * 0.8
+            assertEquals("VK8 cast B/D=$ratio ap=$ap Vc", expectedVc, preset.cuttingSpeedMMin, 1e-9)
+            assertEquals("VK8 cast B/D=$ratio ap=$ap N", expectedPower, preset.referenceCuttingPowerKw!!, 1e-9)
+        }
+    }
+
+    @Test
+    fun everyVk8D16FaceTableCellMatchesBookAtFz005() {
+        val cases = listOf(
+            Triple(0.4, 1.5, 724.0 to 1.9),
+            Triple(0.4, 3.0, 676.0 to 3.3),
+            Triple(0.4, 5.0, 642.0 to 4.9),
+            Triple(0.4, 8.0, 612.0 to 7.1),
+            Triple(0.6, 1.5, 668.0 to 3.0),
+            Triple(0.6, 3.0, 623.0 to 5.1),
+            Triple(0.6, 5.0, 592.0 to 7.6),
+            Triple(0.6, 8.0, 565.0 to 11.0),
+            Triple(0.8, 1.5, 630.0 to 4.1),
+            Triple(0.8, 3.0, 588.0 to 7.0),
+            Triple(0.8, 5.0, 559.0 to 10.4),
+            Triple(0.8, 8.0, 533.0 to 15.0)
+        )
+        cases.forEach { (ratio, ap, cell) ->
+            val preset = SpecialMillingPresetSelector.select(
+                MillingCutterKind.INDEXABLE_FACE_MILL,
+                "Алюминий Д16Т", "ВК8", 100.0, 8, ratio * 100.0, ap
+            )!!
+            val expectedVc = cell.first * 0.85 * 0.8 * 0.95
+            val expectedPower = cell.second * 0.8 * 0.95
+            assertEquals("VK8 D16 B/D=$ratio ap=$ap Vc", expectedVc, preset.cuttingSpeedMMin, 1e-9)
+            assertEquals("VK8 D16 B/D=$ratio ap=$ap N", expectedPower, preset.referenceCuttingPowerKw!!, 1e-9)
         }
     }
 
