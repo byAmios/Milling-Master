@@ -38,7 +38,8 @@ object SpecialMillingPresetSelector {
      * conservatively in selectDisk().
      */
     private val diskCells = listOf(
-        DiskCell(63.0, 16, 5.0, 8.0, 8.0, 0.04, 33.0),
+        DiskCell(63.0, 16, 4.0, 16.0, 5.0, 0.04, 40.0),
+        DiskCell(63.0, 16, 4.0, 16.0, 15.0, 0.03, 34.0),
         DiskCell(100.0, 20, 10.0, 16.0, 5.0, 0.05, 40.0),
         DiskCell(100.0, 20, 10.0, 16.0, 8.0, 0.04, 33.0),
         DiskCell(100.0, 20, 10.0, 16.0, 15.0, 0.03, 33.0),
@@ -172,13 +173,8 @@ object SpecialMillingPresetSelector {
                 closeTo(depth, it.depth)
         } ?: return null
 
-        val hardnessFactor = hssDiskHardnessFactor(hardness) ?: return null
-        val materialFactor = when {
-            isCarbonSteel(workpiece) -> 1.0
-            isChromiumSteel(workpiece) -> if (hardness == null || hardness >= 229) 0.69 else 0.85
-            else -> return null
-        }
-        val vc = cell.cuttingSpeed * hardnessFactor * materialFactor
+        val materialFactor = hssDiskSteelFactor(workpiece, hardness) ?: return null
+        val vc = cell.cuttingSpeed * materialFactor
         val materialLabel = if (isChromiumSteel(workpiece)) {
             "Хромистая конструкционная сталь"
         } else {
@@ -190,7 +186,7 @@ object SpecialMillingPresetSelector {
             feedPerToothMm = cell.feed,
             workpieceLabel = materialLabel,
             cutterLabel = "цельная трёхсторонняя дисковая фреза Р6М5",
-            calculationNote = "fz взята по нижней границе таблицы 6.34; Vc — по таблице 6.38 для близкой дисковой геометрии и заданной глубины. Поддержаны только точные табличные сочетания. База скорости: сталь HB 179–229, встречное фрезерование, стойкость как в таблице; при неизвестной твёрдости использован понижающий коэффициент. Для плоских уступов и попутного фрезерования коэффициенты не добавлялись. Не применять к прорезным/отрезным дискам.",
+            calculationNote = "fz взята по нижней границе таблицы 6.34; Vc — по таблице 6.38 для паза при встречном фрезеровании. Глубины должны совпадать с табличными 5, 10, 15 или 20 мм. База скорости относится к стали HB 179–229; применён единый коэффициент материала/твёрдости из таблицы 6.43: $materialFactor. При неизвестной твёрдости взята более низкая полоса HB 229–269. Для плоских уступов таблица допускает иные условия, но этот профиль их не рассчитывает. Не применять к прорезным/отрезным дискам.",
             sourceLabel = "Косовский, таблицы 6.34, 6.38 и 6.43"
         )
     }
@@ -336,11 +332,22 @@ object SpecialMillingPresetSelector {
         )
     }
 
-    private fun hssDiskHardnessFactor(hardnessHB: Int?): Double? = when {
-        hardnessHB == null -> 0.81
-        hardnessHB in 156..228 -> 1.0
-        hardnessHB in 229..249 -> 0.81
-        else -> null
+    /**
+     * Table 6.43 gives a combined material-and-hardness coefficient relative
+     * to the table 6.38 baseline (steel HB 179..229). Do not multiply a
+     * separate "hardness" factor by a second material factor: the matrix
+     * already combines both.
+     */
+    private fun hssDiskSteelFactor(workpiece: String, hardnessHB: Int?): Double? {
+        val chromium = isChromiumSteel(workpiece)
+        if (!chromium && !isCarbonSteel(workpiece)) return null
+        return when {
+            hardnessHB == null -> if (chromium) 0.69 else 0.81
+            hardnessHB in 156..178 -> if (chromium) 1.08 else 1.27
+            hardnessHB in 179..228 -> if (chromium) 0.85 else 1.0
+            hardnessHB in 229..249 -> if (chromium) 0.69 else 0.81
+            else -> null
+        }
     }
 
     private fun hssFaceHardnessFactor(hardnessHB: Int?): Double? {
