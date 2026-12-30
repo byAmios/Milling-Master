@@ -87,7 +87,7 @@ object SpecialMillingPresetSelector {
             5.0 to FaceCell(642.0, 4.9), 8.0 to FaceCell(612.0, 7.1)
         ),
         0.6 to mapOf(
-            1.5 to FaceCell(668.0, 3.0), 3.0 to FaceCell(623.0, 5.1),
+            3.0 to FaceCell(623.0, 5.1),
             5.0 to FaceCell(592.0, 7.6), 8.0 to FaceCell(565.0, 11.0)
         ),
         0.8 to mapOf(
