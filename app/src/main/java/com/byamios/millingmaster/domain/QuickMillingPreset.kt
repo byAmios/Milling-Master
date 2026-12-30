@@ -15,7 +15,8 @@ data class QuickMillingPreset(
     val workpieceLabel: String,
     val cutterLabel: String,
     val calculationNote: String? = null,
-    val sourceLabel: String? = null
+    val sourceLabel: String? = null,
+    val referenceCuttingPowerKw: Double? = null
 )
 
 object QuickMillingPresetSelector {
