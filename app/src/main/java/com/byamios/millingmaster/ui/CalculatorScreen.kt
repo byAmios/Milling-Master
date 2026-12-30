@@ -48,13 +48,6 @@ import com.byamios.millingmaster.domain.MillingCutterKind
 import com.byamios.millingmaster.domain.SpecialMillingPresetSelector
 import java.util.Locale
 
-private val CutterMaterialOptions = listOf(
-    "Р6М5" to "Р6М5 — быстрорежущая сталь",
-    "Р6М5К5" to "Р6М5К5 — HSS-E / кобальтовая",
-    "ВК8" to "ВК8 — твёрдый сплав ВК",
-    "Т15К6" to "Т15К6 — твёрдый сплав ТК"
-)
-
 @Composable
 fun CalculatorScreen(padding: PaddingValues) {
     val context = LocalContext.current
