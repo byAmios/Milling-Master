@@ -1,6 +1,7 @@
 package com.byamios.millingmaster.domain
 
 import kotlin.math.abs
+import kotlin.math.min
 
 enum class MillingCutterKind(val title: String) {
     END_MILL("Концевая"),
@@ -19,72 +20,102 @@ object SpecialMillingPresetSelector {
         val minWidth: Double,
         val maxWidth: Double,
         val depth: Double,
-        val feed: Double
+        val feed: Double,
+        val cuttingSpeed: Double
     )
 
-    private data class FaceCell(val vc: Double)
+    private data class FaceCell(
+        val vc: Double,
+        val powerKw: Double
+    )
 
-    // Kosovskiy, "Справочник фрезеровщика", 4th ed., 2001, table 6.34.
-    // The lower edge of the printed fz range is used.
+    /*
+     * Feed: Kosovskiy, 4th ed., 2001, table 6.34.
+     * Speed: table 6.38. Only geometries that overlap the two tables are
+     * accepted. For ap=8 and intermediate fz the minimum surrounding Vc
+     * is used. Table 6.38 is based on R6M5, steel HB 179..229 and its
+     * stated tool-life periods; hardness/material corrections are applied
+     * conservatively in selectDisk().
+     */
     private val diskCells = listOf(
-        DiskCell(50.0, 14, 4.0, 10.0, 5.0, 0.05),
-        DiskCell(63.0, 16, 4.0, 16.0, 8.0, 0.04),
-        DiskCell(100.0, 20, 6.0, 28.0, 5.0, 0.05),
-        DiskCell(100.0, 20, 6.0, 28.0, 8.0, 0.04),
-        DiskCell(100.0, 20, 6.0, 28.0, 15.0, 0.03),
-        DiskCell(100.0, 20, 6.0, 28.0, 20.0, 0.03),
-        DiskCell(125.0, 22, 8.0, 32.0, 5.0, 0.05),
-        DiskCell(125.0, 22, 8.0, 32.0, 8.0, 0.04),
-        DiskCell(125.0, 22, 8.0, 32.0, 15.0, 0.03),
-        DiskCell(125.0, 22, 8.0, 32.0, 20.0, 0.03)
+        DiskCell(63.0, 16, 5.0, 8.0, 8.0, 0.04, 33.0),
+        DiskCell(100.0, 20, 10.0, 16.0, 5.0, 0.05, 40.0),
+        DiskCell(100.0, 20, 10.0, 16.0, 8.0, 0.04, 33.0),
+        DiskCell(100.0, 20, 10.0, 16.0, 15.0, 0.03, 33.0),
+        DiskCell(100.0, 20, 10.0, 16.0, 20.0, 0.03, 30.0),
+        DiskCell(125.0, 22, 8.0, 25.0, 5.0, 0.05, 40.0),
+        DiskCell(125.0, 22, 8.0, 25.0, 8.0, 0.04, 32.0),
+        DiskCell(125.0, 22, 8.0, 25.0, 15.0, 0.03, 33.0),
+        DiskCell(125.0, 22, 8.0, 25.0, 20.0, 0.03, 30.0)
     )
 
-    // Kosovskiy, table 6.11. Construction steel, fz = 0.08 mm/tooth.
+    // Table 6.11: Vc and N at fz=0.08 mm/tooth for T15K6 on construction steel.
     private val steelFace = mapOf(
         0.4 to mapOf(
-            1.5 to FaceCell(382.0), 3.0 to FaceCell(356.0),
-            5.0 to FaceCell(339.0), 8.0 to FaceCell(323.0)
+            1.5 to FaceCell(382.0, 4.6), 3.0 to FaceCell(356.0, 8.3),
+            5.0 to FaceCell(339.0, 13.6), 8.0 to FaceCell(323.0, 20.8)
         ),
         0.6 to mapOf(
-            1.5 to FaceCell(352.0), 3.0 to FaceCell(328.0),
-            5.0 to FaceCell(312.0), 8.0 to FaceCell(298.0)
+            1.5 to FaceCell(352.0, 6.6), 3.0 to FaceCell(328.0, 12.4),
+            5.0 to FaceCell(312.0, 19.7), 8.0 to FaceCell(298.0, 30.0)
         ),
         0.8 to mapOf(
-            1.5 to FaceCell(332.0), 3.0 to FaceCell(310.0),
-            5.0 to FaceCell(295.0), 8.0 to FaceCell(281.0)
+            1.5 to FaceCell(332.0, 8.6), 3.0 to FaceCell(310.0, 16.1),
+            5.0 to FaceCell(295.0, 25.5), 8.0 to FaceCell(281.0, 38.9)
         )
     )
 
-    // Kosovskiy, table 6.12. Gray cast iron, fz = 0.18 mm/tooth.
+    // Table 6.12: gray cast iron, Vc and N at fz=0.18 mm/tooth.
     private val grayIronFace = mapOf(
         0.4 to mapOf(
-            1.5 to FaceCell(137.0), 3.0 to FaceCell(123.0),
-            5.0 to FaceCell(114.0), 8.0 to FaceCell(106.0)
+            1.5 to FaceCell(137.0, 1.9), 3.0 to FaceCell(123.0, 3.2),
+            5.0 to FaceCell(114.0, 4.7), 8.0 to FaceCell(106.0, 6.7)
         ),
         0.6 to mapOf(
-            1.5 to FaceCell(126.0), 3.0 to FaceCell(114.0),
-            5.0 to FaceCell(105.0), 8.0 to FaceCell(98.0)
+            1.5 to FaceCell(126.0, 2.7), 3.0 to FaceCell(114.0, 4.6),
+            5.0 to FaceCell(105.0, 6.8), 8.0 to FaceCell(98.0, 9.7)
         ),
         0.8 to mapOf(
-            1.5 to FaceCell(119.0), 3.0 to FaceCell(107.0),
-            5.0 to FaceCell(99.0), 8.0 to FaceCell(92.0)
+            1.5 to FaceCell(119.0, 3.5), 3.0 to FaceCell(107.0, 6.0),
+            5.0 to FaceCell(99.0, 8.8), 8.0 to FaceCell(92.0, 12.6)
         )
     )
 
-    // Kosovskiy, table 6.13. Aluminum alloys, fz = 0.05 mm/tooth.
+    // Table 6.13: aluminum alloys, Vc and N at fz=0.05 mm/tooth.
     private val aluminiumFace = mapOf(
         0.4 to mapOf(
-            1.5 to FaceCell(724.0), 3.0 to FaceCell(676.0),
-            5.0 to FaceCell(642.0), 8.0 to FaceCell(612.0)
+            1.5 to FaceCell(724.0, 1.9), 3.0 to FaceCell(676.0, 3.3),
+            5.0 to FaceCell(642.0, 4.9), 8.0 to FaceCell(612.0, 7.1)
         ),
         0.6 to mapOf(
-            1.5 to FaceCell(668.0), 3.0 to FaceCell(623.0),
-            5.0 to FaceCell(592.0), 8.0 to FaceCell(565.0)
+            1.5 to FaceCell(668.0, 3.0), 3.0 to FaceCell(623.0, 5.1),
+            5.0 to FaceCell(592.0, 7.6), 8.0 to FaceCell(565.0, 11.0)
         ),
         0.8 to mapOf(
-            1.5 to FaceCell(630.0), 3.0 to FaceCell(588.0),
-            5.0 to FaceCell(559.0), 8.0 to FaceCell(533.0)
+            1.5 to FaceCell(630.0, 4.1), 3.0 to FaceCell(588.0, 7.0),
+            5.0 to FaceCell(559.0, 10.4), 8.0 to FaceCell(533.0, 15.0)
         )
+    )
+
+    // Table 6.11 speed correction and power correction by effective cutter teeth.
+    private val steelFaceSpeedByTeeth = mapOf(
+        8 to 1.0, 10 to 1.0, 12 to 1.0, 14 to 0.95,
+        16 to 0.95, 18 to 0.95, 20 to 0.93, 26 to 0.90
+    )
+    private val steelFacePowerByTeeth = mapOf(
+        8 to 0.82, 10 to 1.0, 12 to 1.17, 14 to 1.35,
+        16 to 1.52, 18 to 1.70, 20 to 1.86, 26 to 2.30
+    )
+
+    // Table 6.12 power correction by number of face-mill teeth.
+    private val carbideCastPowerByTeeth = mapOf(
+        5 to 0.5, 8 to 0.8, 10 to 1.0, 12 to 1.2, 16 to 1.6,
+        20 to 2.0, 24 to 2.4, 30 to 3.0, 36 to 3.6, 44 to 4.4, 52 to 5.2
+    )
+
+    // Table 6.13 power correction by number of face-mill teeth.
+    private val aluminiumPowerByTeeth = mapOf(
+        6 to 0.6, 8 to 0.8, 10 to 1.0, 12 to 1.2
     )
 
     fun select(
@@ -114,7 +145,7 @@ object SpecialMillingPresetSelector {
             MillingCutterKind.INDEXABLE_FACE_MILL ->
                 selectFace(
                     workpieceDescription, cutterGrade, diameterMm,
-                    widthMm, axialDepthMm, hardnessHB
+                    effectiveTeeth, widthMm, axialDepthMm, hardnessHB
                 )
         }
     }
@@ -129,8 +160,7 @@ object SpecialMillingPresetSelector {
         hardness: Int?
     ): QuickMillingPreset? {
         if (!grade.equals("Р6М5", ignoreCase = true)) return null
-        if (!isPlainOrLowAlloySteel(workpiece)) return null
-        if (hardness != null && hardness >= 250) return null
+        if (!isCarbonSteel(workpiece) && !isChromiumSteel(workpiece)) return null
         if (width == null || !width.isFinite() || width <= 0.0) return null
         if (depth == null || !depth.isFinite() || depth <= 0.0) return null
 
@@ -142,19 +172,26 @@ object SpecialMillingPresetSelector {
                 closeTo(depth, it.depth)
         } ?: return null
 
-        val vc = if (isLowAlloySteel(workpiece)) 30.0 else 40.0
-        val materialLabel = if (isLowAlloySteel(workpiece)) {
-            "Низколегированная конструкционная сталь"
+        val hardnessFactor = hssDiskHardnessFactor(hardness) ?: return null
+        val materialFactor = when {
+            isCarbonSteel(workpiece) -> 1.0
+            isChromiumSteel(workpiece) -> if (hardness == null || hardness >= 229) 0.69 else 0.85
+            else -> return null
+        }
+        val vc = cell.cuttingSpeed * hardnessFactor * materialFactor
+        val materialLabel = if (isChromiumSteel(workpiece)) {
+            "Хромистая конструкционная сталь"
         } else {
             "Углеродистая конструкционная сталь"
         }
+
         return QuickMillingPreset(
             cuttingSpeedMMin = vc,
             feedPerToothMm = cell.feed,
             workpieceLabel = materialLabel,
             cutterLabel = "цельная трёхсторонняя дисковая фреза Р6М5",
-            calculationNote = "Подача взята по нижней границе таблицы 6.34 Косовского для подходящих диаметра, числа зубьев, ширины и глубины. Vc выбрана по нижней границе общих рекомендаций для HSS-дисковых фрез по стали. Поддержаны только табличные сочетания; для прорезных/отрезных дисков эта таблица не подходит.",
-            sourceLabel = "Косовский, таблица 6.34; APT, рекомендации для дисковых HSS-фрез"
+            calculationNote = "fz взята по нижней границе таблицы 6.34; Vc — по таблице 6.38 для близкой дисковой геометрии и заданной глубины. Поддержаны только точные табличные сочетания. База скорости: сталь HB 179–229, встречное фрезерование, стойкость как в таблице; при неизвестной твёрдости использован понижающий коэффициент. Для плоских уступов и попутного фрезерования коэффициенты не добавлялись. Не применять к прорезным/отрезным дискам.",
+            sourceLabel = "Косовский, таблицы 6.34, 6.38 и 6.43"
         )
     }
 
@@ -162,6 +199,7 @@ object SpecialMillingPresetSelector {
         workpiece: String,
         grade: String,
         diameter: Double,
+        teeth: Int,
         width: Double?,
         depth: Double?,
         hardness: Int?
@@ -178,58 +216,93 @@ object SpecialMillingPresetSelector {
         val ratioKey = listOf(0.4, 0.6, 0.8).firstOrNull { closeTo(ratio, it) } ?: return null
 
         return when {
-            grade.equals("Т15К6", ignoreCase = true) && isPlainOrLowAlloySteel(workpiece) -> {
+            grade.equals("Т15К6", ignoreCase = true) -> {
+                if (!isCarbonSteel(workpiece) && !isChromiumSteel(workpiece)) return null
                 if (QuickMillingPresetSelector.select(workpiece, "Т15К6", diameter, hardness) == null) return null
                 val cell = steelFace[ratioKey]?.get(depth) ?: return null
-                val materialFactor = if (isLowAlloySteel(workpiece)) 0.8 else 1.0
-                // Conservative table-6.11 assumptions: hardness factor 0.8
-                // (upper end of the app's generic hardness window), semi-finish
-                // 0.8, 90-degree entering angle 0.9, insert-mounted head 1.1,
-                // 120-min tool life 1.0 and dry cutting 0.85.
-                val vc = cell.vc * materialFactor * 0.8 * 0.8 * 0.9 * 1.1 * 1.0 * 0.85
+                val speedByTeeth = steelFaceSpeedByTeeth[teeth] ?: return null
+                val powerByTeeth = steelFacePowerByTeeth[teeth] ?: return null
+                val materialFactor = if (isChromiumSteel(workpiece)) 0.9 else 1.0
+                val hardnessFactor = hssFaceHardnessFactor(hardness) ?: return null
+                // Table 6.11: semi-finishing 0.8, 90-degree entry 0.9,
+                // insert-mounted head 1.1, dry cutting 0.85, T=120 min = 1.
+                val vc = cell.vc * materialFactor * hardnessFactor *
+                    0.8 * 0.9 * 1.1 * 0.85 * speedByTeeth
+                val referencePower = cell.powerKw * powerByTeeth
                 QuickMillingPreset(
                     cuttingSpeedMMin = vc,
                     feedPerToothMm = 0.08,
-                    workpieceLabel = "Конструкционная сталь",
+                    workpieceLabel = if (isChromiumSteel(workpiece)) {
+                        "Хромистая конструкционная сталь"
+                    } else {
+                        "Углеродистая конструкционная сталь"
+                    },
                     cutterLabel = "торцевая головка со сменными пластинами Т15К6",
-                    calculationNote = "Основа — таблица 6.11 Косовского для заданного B/D и ap, колонка fz=0,08. Скорость умножена на консервативные коэффициенты таблицы: твёрдость 0,8; получистовая обработка 0,8; угол 90° — 0,9; головка с МНП — 1,1; стойкость 120 мин — 1,0; сухое резание — 0,85. Для низколегированной стали дополнительно 0,8. Угол, охлаждение и фактическую марку стали необходимо сверить; это не паспорт пластины.",
+                    calculationNote = "Основа — таблица 6.11 Косовского, колонка fz=0,08. Учтены поправки: материал стали " +
+                        materialFactor + ", твёрдость " + hardnessFactor +
+                        ", получистовая обработка 0,8, угол 90° — 0,9, головка с МНП — 1,1, сухое резание — 0,85, стойкость 120 мин — 1,0. " +
+                        "Мощность по таблице с поправкой на Z=" + teeth + " составляет около " +
+                        String.format(java.util.Locale.US, "%.2f", referencePower) +
+                        " кВт; это мощность резания, а не проверка двигателя станка.",
                     sourceLabel = "Косовский, таблица 6.11 и поправочные коэффициенты"
-                )
+                ).copy(referenceCuttingPowerKw = referencePower)
             }
             grade.equals("ВК8", ignoreCase = true) && isGrayCastIron(normalized) -> {
                 val cell = grayIronFace[ratioKey]?.get(depth) ?: return null
+                val powerByTeeth = carbideCastPowerByTeeth[teeth] ?: return null
+                val hardnessFactor = grayIronHardnessFactor(hardness) ?: return null
+                val vc = cell.vc * hardnessFactor * 0.8 * 0.8 * 1.15
+                val referencePower = cell.powerKw * powerByTeeth
                 QuickMillingPreset(
-                    cuttingSpeedMMin = cell.vc * 0.86 * 0.8 * 0.8 * 1.15,
+                    cuttingSpeedMMin = vc,
                     feedPerToothMm = 0.18,
                     workpieceLabel = "Серый чугун",
                     cutterLabel = "торцевая головка со сменными пластинами ВК8",
-                    calculationNote = "Основа — таблица 6.12 Косовского, B/D и ap заданы точно, fz=0,18. Скорость снижена консервативными коэффициентами: твёрдость около верхней границы профиля 0,86; получистовая обработка 0,8; угол 90° — 0,8; головка с МНП — 1,15; без СОЖ — 1,0. Мощность/момент не проверяются.",
-                    sourceLabel = "Косовский, таблица 6.12"
-                )
+                    calculationNote = "Основа — таблица 6.12 Косовского, fz=0,18. Применены коэффициенты твёрдости " +
+                        hardnessFactor + ", получистовой обработки 0,8, угла 90° — 0,8, головки с МНП — 1,15; без СОЖ — 1,0; стойкость 120 мин — 1,0. " +
+                        "Мощность по таблице с поправкой на Z=" + teeth + " около " +
+                        String.format(java.util.Locale.US, "%.2f", referencePower) +
+                        " кВт. Предполагается поверхность без корки; мощность двигателя станка отдельно не проверяется.",
+                    sourceLabel = "Косовский, таблица 6.12 и поправочные коэффициенты"
+                ).copy(referenceCuttingPowerKw = referencePower)
             }
             grade.equals("ВК6", ignoreCase = true) && isGrayCastIron(normalized) -> {
                 val cell = grayIronFace[ratioKey]?.get(depth) ?: return null
+                val powerByTeeth = carbideCastPowerByTeeth[teeth] ?: return null
+                val hardnessFactor = grayIronHardnessFactor(hardness) ?: return null
+                val vc = cell.vc * hardnessFactor * 0.8 * 0.8 * 1.15 * 1.2
+                val referencePower = cell.powerKw * powerByTeeth
                 QuickMillingPreset(
-                    cuttingSpeedMMin = cell.vc * 0.86 * 0.8 * 0.8 * 1.15 * 1.2,
+                    cuttingSpeedMMin = vc,
                     feedPerToothMm = 0.18,
                     workpieceLabel = "Серый чугун",
                     cutterLabel = "торцевая головка со сменными пластинами ВК6",
-                    calculationNote = "Основа — таблица 6.12 Косовского, B/D и ap заданы точно, fz=0,18. Скорость снижена по твёрдости около верхней границы профиля (0,86), получистовой обработке (0,8), углу 90° (0,8), головке с МНП (1,15), без СОЖ (1,0); затем применён табличный коэффициент ВК6 1,2. Мощность/момент не проверяются.",
-                    sourceLabel = "Косовский, таблица 6.12 и коэффициент марки ВК6"
-                )
+                    calculationNote = "Основа — таблица 6.12 Косовского, fz=0,18. Применены коэффициенты твёрдости " +
+                        hardnessFactor + ", получистовой обработки 0,8, угла 90° — 0,8, головки с МНП — 1,15, ВК6 — 1,2; без СОЖ и стойкость 120 мин — 1,0. " +
+                        "Мощность по таблице с поправкой на Z=" + teeth + " около " +
+                        String.format(java.util.Locale.US, "%.2f", referencePower) +
+                        " кВт. Предполагается поверхность без корки; мощность двигателя станка отдельно не проверяется.",
+                    sourceLabel = "Косовский, таблица 6.12 и поправочные коэффициенты"
+                ).copy(referenceCuttingPowerKw = referencePower)
             }
             (grade.equals("ВК8", ignoreCase = true) || grade.equals("ВК6", ignoreCase = true)) &&
                 isAluminium(normalized) -> {
                 val cell = aluminiumFace[ratioKey]?.get(depth) ?: return null
+                val powerByTeeth = aluminiumPowerByTeeth[teeth] ?: return null
                 val gradeFactor = if (grade.equals("ВК6", ignoreCase = true)) 1.2 else 1.0
+                val vc = cell.vc * 0.85 * 0.8 * 0.95 * gradeFactor
+                val referencePower = cell.powerKw * powerByTeeth
                 QuickMillingPreset(
-                    cuttingSpeedMMin = cell.vc * 0.85 * 0.8 * 0.95 * gradeFactor,
+                    cuttingSpeedMMin = vc,
                     feedPerToothMm = 0.05,
                     workpieceLabel = "Алюминиевый сплав",
-                    cutterLabel = "торцевая головка со сменными пластинами из ВК6/ВК8",
-                    calculationNote = "Основа — таблица 6.13 Косовского, B/D и ap заданы точно, fz=0,05. Применены коэффициенты распространённого алюминиевого сплава 0,85, получистовой обработки 0,8, угла 90° — 0,95; для ВК6 дополнительно табличный коэффициент 1,2. Это предварительная оценка без проверки мощности/момента.",
-                    sourceLabel = "Косовский, таблица 6.13"
-                )
+                    cutterLabel = "торцевая головка со сменными пластинами из " + grade.uppercase(),
+                    calculationNote = "Основа — таблица 6.13 Косовского, fz=0,05. Использованы консервативные условия: коэффициент сплава 0,85, получистовая обработка 0,8, угол 90° — 0,95, " +
+                        grade.uppercase() + " — " + gradeFactor + ", стойкость 120 мин — 1,0. Мощность по таблице с поправкой на Z=" +
+                        teeth + " около " + String.format(java.util.Locale.US, "%.2f", referencePower) +
+                        " кВт. Принята поверхность без корки; мощность двигателя станка отдельно не проверяется.",
+                    sourceLabel = "Косовский, таблица 6.13 и поправочные коэффициенты"
+                ).copy(referenceCuttingPowerKw = referencePower)
             }
             else -> null
         }
@@ -263,6 +336,41 @@ object SpecialMillingPresetSelector {
         )
     }
 
+    private fun hssDiskHardnessFactor(hardnessHB: Int?): Double? = when {
+        hardnessHB == null -> 0.81
+        hardnessHB in 156..228 -> 1.0
+        hardnessHB in 229..249 -> 0.81
+        else -> null
+    }
+
+    private fun hssFaceHardnessFactor(hardnessHB: Int?): Double? {
+        if (hardnessHB == null) return 0.8
+        val hardnessMpa = hardnessHB * 9.80665
+        if (hardnessMpa < 1600.0 || hardnessMpa > 2500.0) return null
+        val points = listOf(1600.0, 2030.0, 2250.0, 2500.0)
+        val factors = listOf(1.26, 1.0, 0.9, 0.8)
+        val exact = points.indexOf(hardnessMpa)
+        if (exact >= 0) return factors[exact]
+        val lower = points.indexOfLast { it < hardnessMpa }
+        val upper = points.indexOfFirst { it > hardnessMpa }
+        if (lower < 0 || upper < 0) return null
+        return min(factors[lower], factors[upper])
+    }
+
+    private fun grayIronHardnessFactor(hardnessHB: Int?): Double? {
+        if (hardnessHB == null) return 0.86
+        val hardnessMpa = hardnessHB * 9.80665
+        if (hardnessMpa < 1200.0 || hardnessMpa > 2500.0) return null
+        val points = listOf(1200.0, 1400.0, 1700.0, 2030.0, 2250.0, 2500.0)
+        val factors = listOf(1.9, 1.6, 1.3, 1.1, 1.0, 0.86)
+        val exact = points.indexOf(hardnessMpa)
+        if (exact >= 0) return factors[exact]
+        val lower = points.indexOfLast { it < hardnessMpa }
+        val upper = points.indexOfFirst { it > hardnessMpa }
+        if (lower < 0 || upper < 0) return null
+        return min(factors[lower], factors[upper])
+    }
+
     private fun isSteel(text: String): Boolean =
         text.contains("сталь") || isCarbonSteel(text) || isLowAlloySteel(text) ||
             isToolOrHighAlloySteel(text)
@@ -280,14 +388,18 @@ object SpecialMillingPresetSelector {
         return listOf("40х", "09г2с", "30хгса").any { value.contains(it) }
     }
 
+    private fun isChromiumSteel(text: String): Boolean {
+        val value = text.lowercase().replace('ё', 'е')
+        return !hasSpecialSteelToken(value) && listOf("15х", "20х", "40х").any { value.contains(it) }
+    }
+
     private fun isToolOrHighAlloySteel(text: String): Boolean {
         val value = text.lowercase().replace('ё', 'е')
         return listOf("х12мф", "у8", "9хс").any { value.contains(it) }
     }
 
     private fun isPlainOrLowAlloySteel(text: String): Boolean =
-        !hasSpecialSteelToken(text.lowercase().replace('ё', 'е')) &&
-            (isCarbonSteel(text) || isLowAlloySteel(text))
+        isCarbonSteel(text) || isChromiumSteel(text)
 
     private fun hasSpecialSteelToken(value: String): Boolean =
         listOf(
