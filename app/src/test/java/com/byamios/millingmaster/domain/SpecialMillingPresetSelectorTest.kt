@@ -100,6 +100,22 @@ class SpecialMillingPresetSelectorTest {
     }
 
     @Test
+    fun genericDiskAndMpc30ProfilesRejectSpecialSteelGrades() {
+        assertNull(SpecialMillingPresetSelector.select(
+            MillingCutterKind.SOLID_THREE_SIDE_DISK,
+            "Сталь 60С2А", "Р6М5", 100.0, 20, 18.0, 20.0
+        ))
+        assertNull(SpecialMillingPresetSelector.select(
+            MillingCutterKind.INDEXABLE_FACE_MILL,
+            "Сталь 20Х13", "MPC30", 100.0, 6, 40.0, 2.0
+        ))
+        assertNull(SpecialMillingPresetSelector.select(
+            MillingCutterKind.INDEXABLE_FACE_MILL,
+            "Сталь 60С2А", "MPC30", 100.0, 6, 40.0, 2.0
+        ))
+    }
+
+    @Test
     fun t15k6FaceMillUsesTable611AndConservativeCorrections() {
         val preset = SpecialMillingPresetSelector.select(
             MillingCutterKind.INDEXABLE_FACE_MILL,
