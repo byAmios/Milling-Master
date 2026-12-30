@@ -44,7 +44,8 @@ import com.byamios.millingmaster.data.MillingDatabaseProvider
 import com.byamios.millingmaster.domain.MachineStepSelector
 import com.byamios.millingmaster.domain.MillingInput
 import com.byamios.millingmaster.domain.MillingOperatingPointSelector
-import com.byamios.millingmaster.domain.QuickMillingPresetSelector
+import com.byamios.millingmaster.domain.MillingCutterKind
+import com.byamios.millingmaster.domain.SpecialMillingPresetSelector
 import java.util.Locale
 
 private val CutterMaterialOptions = listOf(
@@ -63,9 +64,32 @@ fun CalculatorScreen(padding: PaddingValues) {
 
     var selectedMachineId by rememberSaveable { mutableStateOf<Long?>(null) }
     var selectedMaterialId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var selectedCutterKindName by rememberSaveable { mutableStateOf(MillingCutterKind.END_MILL.name) }
     var selectedCutterMaterial by rememberSaveable { mutableStateOf("Р6М5") }
     var diameterText by rememberSaveable { mutableStateOf("") }
     var teethText by rememberSaveable { mutableStateOf("") }
+    var widthText by rememberSaveable { mutableStateOf("") }
+    var axialDepthText by rememberSaveable { mutableStateOf("") }
+
+    val cutterKind = runCatching { MillingCutterKind.valueOf(selectedCutterKindName) }
+        .getOrDefault(MillingCutterKind.END_MILL)
+    val cutterGradeOptions = when (cutterKind) {
+        MillingCutterKind.END_MILL -> listOf(
+            "Р6М5" to "Р6М5 — быстрорежущая сталь",
+            "Р6М5К5" to "Р6М5К5 — HSS-E / кобальтовая",
+            "ВК8" to "ВК8 — твёрдый сплав",
+            "Т15К6" to "Т15К6 — твёрдый сплав"
+        )
+        MillingCutterKind.SOLID_THREE_SIDE_DISK -> listOf(
+            "Р6М5" to "Р6М5 — цельная быстрорежущая сталь"
+        )
+        MillingCutterKind.INDEXABLE_FACE_MILL -> listOf(
+            "MPC30" to "MPC30 — NINZ, P05–P30",
+            "Т15К6" to "Т15К6 — твёрдый сплав",
+            "ВК8" to "ВК8 — твёрдый сплав",
+            "ВК6" to "ВК6 — твёрдый сплав"
+        )
+    }
 
     val machine = selectedMachineId?.let { id -> machines.firstOrNull { it.id == id } }
         ?: machines.firstOrNull { MachineStepSelector.isFu400R(it.name, it.model) }
@@ -78,12 +102,25 @@ fun CalculatorScreen(padding: PaddingValues) {
     val diameter = diameterText.replace(',', '.').toDoubleOrNull()
         ?.takeIf { it.isFinite() && it > 0.0 }
     val teeth = teethText.toIntOrNull()?.takeIf { it > 0 }
+    val width = widthText.replace(',', '.').toDoubleOrNull()
+        ?.takeIf { it.isFinite() && it > 0.0 }
+    val axialDepth = axialDepthText.replace(',', '.').toDoubleOrNull()
+        ?.takeIf { it.isFinite() && it > 0.0 }
 
     val workpieceDescription = material?.let {
         listOf(it.name, it.grade, it.groupName).filter(String::isNotBlank).joinToString(" ")
     }.orEmpty()
-    val preset = if (material == null) null else
-        QuickMillingPresetSelector.select(workpieceDescription, selectedCutterMaterial, diameter, material.hardnessHB)
+    val preset = if (material == null || diameter == null || teeth == null) null else
+        SpecialMillingPresetSelector.select(
+            kind = cutterKind,
+            workpieceDescription = workpieceDescription,
+            cutterGrade = selectedCutterMaterial,
+            diameterMm = diameter,
+            effectiveTeeth = teeth,
+            widthMm = width,
+            axialDepthMm = axialDepth,
+            hardnessHB = material.hardnessHB
+        )
 
     val isFu400R = MachineStepSelector.isFu400R(machine?.name, machine?.model)
     val is6T13 = MachineStepSelector.is6T13_29(machine?.name, machine?.model)
@@ -123,10 +160,19 @@ fun CalculatorScreen(padding: PaddingValues) {
         machine == null -> "Добавь станок в каталоге «Станки»."
         material == null -> "Добавь материал заготовки в каталоге «Материалы»."
         preset == null && material.hardnessHB != null && material.hardnessHB >= 250 ->
-            "Твёрдость 250 HB или выше: общий усреднённый профиль отключён. Нужны данные для точной марки и состояния материала."
-        preset == null -> "Для этой пары заготовки и фрезы нет подходящего стартового профиля. Проверь марку материала и совместимость режущего сплава."
+            "Твёрдость 250 HB или выше: общий стартовый профиль отключён. Нужны точные данные марки материала и инструмента."
         diameter == null -> "Введи диаметр фрезы больше нуля."
-        teeth == null -> "Введи число режущих зубьев больше нуля."
+        teeth == null -> "Введи эффективное число зубьев Zc больше нуля."
+        cutterKind != MillingCutterKind.END_MILL && width == null ->
+            "Для дисковой и торцевой фрезы введи ширину фрезерования."
+        cutterKind != MillingCutterKind.END_MILL && axialDepth == null ->
+            "Для дисковой и торцевой фрезы введи глубину ap."
+        preset == null && cutterKind == MillingCutterKind.INDEXABLE_FACE_MILL && selectedCutterMaterial == "MPC30" ->
+            "Для MPC30 нет численной таблицы NINZ в открытом каталоге. Проверь сталь, ширину фрезерования и ap 0,5–3 мм; неподдержанные сочетания не рассчитываются."
+        preset == null && cutterKind == MillingCutterKind.SOLID_THREE_SIDE_DISK ->
+            "Для цельной дисковой Р6М5 пока поддержаны только отдельные табличные D/Z/B/ap сочетания трёхсторонних фрез по конструкционной стали."
+        preset == null ->
+            "Для этой пары материала и инструмента нет подтверждённого стартового профиля или введённые B/D и ap не совпадают с таблицей."
         operatingPoint == null -> "Не удалось рассчитать режим. Проверь диаметр, число зубьев и выбранные материалы."
         selectedRpm == null -> "Расчётные обороты ниже минимальной ступени выбранного станка."
         result == null -> "Расчётная подача ниже минимальной ступени выбранного станка."
@@ -201,10 +247,23 @@ fun CalculatorScreen(padding: PaddingValues) {
                     fontWeight = FontWeight.SemiBold
                 )
                 Selector(
-                    label = "Материал фрезы",
-                    selected = CutterMaterialOptions.firstOrNull { it.first == selectedCutterMaterial }?.second
-                        ?: selectedCutterMaterial,
-                    options = CutterMaterialOptions,
+                    label = "Тип фрезы",
+                    selected = cutterKind.title,
+                    options = MillingCutterKind.values().map { it to it.title },
+                    onSelect = {
+                        selectedCutterKindName = it.name
+                        selectedCutterMaterial = when (it) {
+                            MillingCutterKind.END_MILL -> "Р6М5"
+                            MillingCutterKind.SOLID_THREE_SIDE_DISK -> "Р6М5"
+                            MillingCutterKind.INDEXABLE_FACE_MILL -> "MPC30"
+                        }
+                    }
+                )
+                Selector(
+                    label = if (cutterKind == MillingCutterKind.INDEXABLE_FACE_MILL) "Марка сплава пластины" else "Материал фрезы",
+                    selected = cutterGradeOptions.firstOrNull { it.first == selectedCutterMaterial }?.second
+                        ?: cutterGradeOptions.first().second,
+                    options = cutterGradeOptions,
                     onSelect = { selectedCutterMaterial = it }
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -227,13 +286,42 @@ fun CalculatorScreen(padding: PaddingValues) {
                         colors = calculatorFieldColors()
                     )
                 }
+                if (cutterKind != MillingCutterKind.END_MILL) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedTextField(
+                            value = widthText,
+                            onValueChange = { widthText = it.filterDecimalInput() },
+                            modifier = Modifier.weight(1f),
+                            label = { Text("Ширина B/ae, мм") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            colors = calculatorFieldColors()
+                        )
+                        OutlinedTextField(
+                            value = axialDepthText,
+                            onValueChange = { axialDepthText = it.filterDecimalInput() },
+                            modifier = Modifier.weight(1f),
+                            label = { Text("Глубина ap, мм") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            colors = calculatorFieldColors()
+                        )
+                    }
+                }
                 Text(
-                    "Для обычной концевой фрезы Zc обычно равно числу канавок. Для головки со сменными пластинами указывай эффективное Zc, а не просто физическое количество пластин.",
+                    when (cutterKind) {
+                        MillingCutterKind.END_MILL ->
+                            "Для концевой фрезы Zc обычно равно числу канавок."
+                        MillingCutterKind.SOLID_THREE_SIDE_DISK ->
+                            "Для дисковой фрезы введи эффективное число зубьев Zc. Профиль пока относится только к цельным трёхсторонним фрезам Р6М5, не к отрезным пилам."
+                        MillingCutterKind.INDEXABLE_FACE_MILL ->
+                            "Для торцевой головки укажи эффективное Zc по корпусу/каталогу, а не обязательно все физические гнёзда. MPC30 использует нижние значения присланного диапазона, а не численные данные NINZ."
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    "Для шаровой/радиусной фрезы и торцевой головки рабочий Dcap может отличаться от наружного D. Сейчас используется введённый диаметр.",
+                    "В расчёте используется введённый D. Для торцевых головок проверь эффективный диаметр резания по документации корпуса.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -322,6 +410,20 @@ fun CalculatorScreen(padding: PaddingValues) {
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    preset.calculationNote?.let { note ->
+                        Text(
+                            note,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    preset.sourceLabel?.let { source ->
+                        Text(
+                            "Источник: $source",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
 
                     if (!hasConfirmedStepTables) {
                         NoticeText(
@@ -344,7 +446,7 @@ fun CalculatorScreen(padding: PaddingValues) {
                     }
 
                     Text(
-                        "Стартовая оценка, не паспортный режим. Для концевых фрез HSS и твёрдосплавных fz ограничивается диаметром по обобщённым таблицам. Эти пределы нельзя считать паспортными для дисковых и торцевых головок. Точная марка/термообработка, геометрия и покрытие, вылет, зацепление, полный паз, мощность и момент отдельно не рассчитываются. Для полного паза и осевого врезания сверяй подачу с изготовителем. При HB 250 и выше общий профиль отключён.",
+                        "Стартовая оценка, не паспортный режим. D используется как эффективный диаметр; Zc — эффективное число зубьев. Для цельных дисковых и торцевых головок применяются только явно указанные таблицы/диапазоны. Реальная мощность, момент, вылет, биение, геометрия пластины и жёсткость установки автоматически не проверяются. Для MPC30 числа Vc/fz взяты из диапазонов, переданных пользователем, а не из численной таблицы NINZ. При HB 250 и выше общий профиль отключён.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
