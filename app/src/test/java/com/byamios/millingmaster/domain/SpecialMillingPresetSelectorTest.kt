@@ -122,8 +122,8 @@ class SpecialMillingPresetSelectorTest {
             "Чугун СЧ20", "ВК6", 100.0, 8, 40.0, 3.0
         )!!
 
-        assertEquals(123.0, vk8.cuttingSpeedMMin, 0.0)
-        assertEquals(147.6, vk6.cuttingSpeedMMin, 1e-9)
+        assertEquals(123.0 * 0.86 * 0.8 * 0.8 * 1.15, vk8.cuttingSpeedMMin, 1e-9)
+        assertEquals(123.0 * 0.86 * 0.8 * 0.8 * 1.15 * 1.2, vk6.cuttingSpeedMMin, 1e-9)
         assertEquals(0.18, vk8.feedPerToothMm, 0.0)
     }
 
@@ -138,8 +138,8 @@ class SpecialMillingPresetSelectorTest {
             "Алюминий Д16Т", "ВК6", 100.0, 8, 40.0, 1.5
         )!!
 
-        assertEquals(724.0 * 0.85, vk8.cuttingSpeedMMin, 1e-9)
-        assertEquals(724.0 * 0.85 * 1.2, vk6.cuttingSpeedMMin, 1e-9)
+        assertEquals(724.0 * 0.85 * 0.8 * 0.95, vk8.cuttingSpeedMMin, 1e-9)
+        assertEquals(724.0 * 0.85 * 0.8 * 0.95 * 1.2, vk6.cuttingSpeedMMin, 1e-9)
         assertEquals(0.05, vk8.feedPerToothMm, 0.0)
     }
 }
