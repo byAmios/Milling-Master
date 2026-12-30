@@ -371,11 +371,12 @@ object SpecialMillingPresetSelector {
 
     /**
      * Table 6.11's second hardness row is the power correction kN.
-     * With unknown hardness use the lowest supported factor in the app's
-     * allowed HB range so the displayed reference power is not understated.
+     * With unknown hardness use the lowest factor within the app's supported
+     * 1600..2500 MPa range. Do not use the 2800/3100 MPa rows: those hardnesses
+     * are rejected by select() and would make the default internally inconsistent.
      */
     private fun steelFacePowerHardnessFactor(hardnessHB: Int?): Double? {
-        if (hardnessHB == null) return 0.74
+        if (hardnessHB == null) return 0.96
         val hardnessMpa = hardnessHB * 9.80665
         if (hardnessMpa < 1600.0 || hardnessMpa > 2500.0) return null
         val points = listOf(1600.0, 2030.0, 2250.0, 2500.0)
@@ -419,7 +420,7 @@ object SpecialMillingPresetSelector {
     }
 
     private fun hssFaceHardnessFactor(hardnessHB: Int?): Double? {
-        if (hardnessHB == null) return 0.65
+        if (hardnessHB == null) return 0.8
         val hardnessMpa = hardnessHB * 9.80665
         if (hardnessMpa < 1600.0 || hardnessMpa > 2500.0) return null
         val points = listOf(1600.0, 2030.0, 2250.0, 2500.0)
