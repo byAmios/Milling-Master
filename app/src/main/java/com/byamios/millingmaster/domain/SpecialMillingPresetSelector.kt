@@ -434,7 +434,8 @@ object SpecialMillingPresetSelector {
     }
 
     private fun grayIronHardnessFactor(hardnessHB: Int?): Double? {
-        if (hardnessHB == null) return 0.74
+        // Lowest kV within the same 1200..2500 MPa range accepted below.
+        if (hardnessHB == null) return 0.86
         val hardnessMpa = hardnessHB * 9.80665
         if (hardnessMpa < 1200.0 || hardnessMpa > 2500.0) return null
         val points = listOf(1200.0, 1400.0, 1700.0, 2030.0, 2250.0, 2500.0)
