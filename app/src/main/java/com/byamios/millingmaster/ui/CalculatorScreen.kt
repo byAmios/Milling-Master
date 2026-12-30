@@ -83,6 +83,8 @@ fun CalculatorScreen(padding: PaddingValues) {
             "ВК6" to "ВК6 — твёрдый сплав"
         )
     }
+    val cutterGrade = cutterGradeOptions.firstOrNull { it.first == selectedCutterMaterial }?.first
+        ?: cutterGradeOptions.first().first
 
     val machine = selectedMachineId?.let { id -> machines.firstOrNull { it.id == id } }
         ?: machines.firstOrNull { MachineStepSelector.isFu400R(it.name, it.model) }
@@ -107,7 +109,7 @@ fun CalculatorScreen(padding: PaddingValues) {
         SpecialMillingPresetSelector.select(
             kind = cutterKind,
             workpieceDescription = workpieceDescription,
-            cutterGrade = selectedCutterMaterial,
+            cutterGrade = cutterGrade,
             diameterMm = diameter,
             effectiveTeeth = teeth,
             widthMm = width,
@@ -160,7 +162,7 @@ fun CalculatorScreen(padding: PaddingValues) {
             "Для дисковой и торцевой фрезы введи ширину фрезерования."
         cutterKind != MillingCutterKind.END_MILL && axialDepth == null ->
             "Для дисковой и торцевой фрезы введи глубину ap."
-        preset == null && cutterKind == MillingCutterKind.INDEXABLE_FACE_MILL && selectedCutterMaterial == "MPC30" ->
+        preset == null && cutterKind == MillingCutterKind.INDEXABLE_FACE_MILL && cutterGrade == "MPC30" ->
             "Для MPC30 нет численной таблицы NINZ в открытом каталоге. Проверь сталь, ширину фрезерования и ap 0,5–3 мм; неподдержанные сочетания не рассчитываются."
         preset == null && cutterKind == MillingCutterKind.SOLID_THREE_SIDE_DISK ->
             "Для цельной дисковой Р6М5 пока поддержаны только отдельные табличные D/Z/B/ap сочетания трёхсторонних фрез по конструкционной стали."
@@ -254,7 +256,7 @@ fun CalculatorScreen(padding: PaddingValues) {
                 )
                 Selector(
                     label = if (cutterKind == MillingCutterKind.INDEXABLE_FACE_MILL) "Марка сплава пластины" else "Материал фрезы",
-                    selected = cutterGradeOptions.firstOrNull { it.first == selectedCutterMaterial }?.second
+                    selected = cutterGradeOptions.firstOrNull { it.first == cutterGrade }?.second
                         ?: cutterGradeOptions.first().second,
                     options = cutterGradeOptions,
                     onSelect = { selectedCutterMaterial = it }
