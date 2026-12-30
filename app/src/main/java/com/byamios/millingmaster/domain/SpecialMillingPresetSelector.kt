@@ -269,22 +269,32 @@ object SpecialMillingPresetSelector {
 
     private fun isCarbonSteel(text: String): Boolean {
         val value = text.lowercase().replace('ё', 'е')
-        return listOf("ст3", "ст5", "ст6", "сталь 10", "сталь 20", "сталь 35",
-            "сталь 45", "сталь 50", "сталь 60", "углеродист").any { value.contains(it) }
+        if (hasSpecialSteelToken(value)) return false
+        return Regex("""(?:^|\\s)(?:ст\\s*[356]|сталь\\s*(?:10|20|35|45|50|60)|углеродистая)(?:$|\\s|[,;])""")
+            .containsMatchIn(value)
     }
 
     private fun isLowAlloySteel(text: String): Boolean {
         val value = text.lowercase().replace('ё', 'е')
-        return listOf("40х", "09г2с", "30хгса", "20х", "40г", "40хн").any { value.contains(it) }
+        if (hasSpecialSteelToken(value)) return false
+        return listOf("40х", "09г2с", "30хгса").any { value.contains(it) }
     }
 
     private fun isToolOrHighAlloySteel(text: String): Boolean {
         val value = text.lowercase().replace('ё', 'е')
-        return listOf("х12мф", "у8", "9хс", "х6вф", "хв2с").any { value.contains(it) }
+        return listOf("х12мф", "у8", "9хс").any { value.contains(it) }
     }
 
     private fun isPlainOrLowAlloySteel(text: String): Boolean =
-        (isCarbonSteel(text) || isLowAlloySteel(text)) && !text.lowercase().contains("нержав")
+        !hasSpecialSteelToken(text.lowercase().replace('ё', 'е')) &&
+            (isCarbonSteel(text) || isLowAlloySteel(text))
+
+    private fun hasSpecialSteelToken(value: String): Boolean =
+        listOf(
+            "нержав", "60с2а", "65г", "шх", "хн", "20х13", "12х18",
+            "инструментальн", "пружинн", "подшипник", "жаропроч",
+            "жаростойк", "никелев", "инконел", "титан"
+        ).any { value.contains(it) }
 
     private fun isGrayCastIron(text: String): Boolean =
         text.contains("сер") || Regex("""сч\s*\d+""").containsMatchIn(text)
