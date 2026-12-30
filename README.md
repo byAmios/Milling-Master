@@ -43,6 +43,8 @@ The quick calculator also has a cutter-kind selector:
 - NINZ identifies MPC30 as ISO P05–P30 for semi-rough steel milling and describes it as suitable for high cutting speeds with low/moderate feeds. The public NINZ page does not publish numerical Vc/fz/ap values. The MPC30 starting point therefore uses only the lower bounds from ranges explicitly supplied by the user (carbon steel 180 m/min and 0.10 mm/tooth, ap 0.5–3.0 mm; low-alloy steel 150 and 0.10, ap 0.5–2.5 mm; tool/high-alloy steel 110 and 0.08, ap 0.5–2.0 mm). It is explicitly marked in the UI as user-provided preliminary data, not an NINZ recommendation.
 - The user must enter D, effective Zc, width B/ae and axial depth ap for disk and face cutters. The calculator does not automatically infer tooth count from physical insert pockets. Where handbook tooth-count corrections are used, it assumes entered Zc is also the physical tooth count; variable-pitch heads may need a distinct actual-tooth input before their reference power can be treated as reliable.
 
+When hardness is not present in the material record, T15K6 and VK6/VK8 face profiles use the lowest speed/power hardness factors in the applicable handbook correction tables; this deliberately gives a lower starting estimate, not a substitute for measuring HB. Disk HSS uses the conservative last supported material/hardness band in table 6.43; grades outside that table's range are not inferred. 
+
 These presets are starting references only. The actual cutter maker's data, insert geometry/chipbreaker, workpiece grade and hardness, coolant, engagement, overhang, machine power/torque and clamping must be checked before cutting. For MPC30, use the NINZ insert/cutter documentation when available.
 
 ## Safety boundary
