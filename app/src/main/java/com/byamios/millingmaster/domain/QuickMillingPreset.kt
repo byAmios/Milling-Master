@@ -41,7 +41,7 @@ object QuickMillingPresetSelector {
     ): QuickMillingPreset? {
         // Family-level values do not cover hardened/high-hardness stock.
         // Clarkson's HSS table separates steel above 250 BHN into other bands.
-        if (hardnessHB != null && hardnessHB > 250) return null
+        if (hardnessHB != null && hardnessHB >= 250) return null
 
         val workpiece = workpieceDescription.lowercase().replace('ё', 'е')
         val cutter = cutterDescription.lowercase().replace('ё', 'е')

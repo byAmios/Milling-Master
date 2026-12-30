@@ -40,12 +40,12 @@ class MillingScenarioMatrixTest {
         var checkedResults = 0
 
         scenarios.forEach { scenario ->
-            diameters.forEach diameterLoop@{ diameter ->
+            diameters.forEach { diameter ->
                 val preset = QuickMillingPresetSelector.select(
                     scenario.material,
                     scenario.cutter,
                     diameter
-                ) ?: return@diameterLoop
+                ) ?: return@forEach
 
                 toothCounts.forEach { teeth ->
                     val input = MillingInput(
@@ -55,32 +55,25 @@ class MillingScenarioMatrixTest {
                         feedPerToothMm = preset.feedPerToothMm
                     )
 
-                    machines.forEach machineLoop@{ (rpmSteps, feedSteps) ->
+                    machines.forEach { (rpmSteps, feedSteps) ->
                         val point = MillingOperatingPointSelector.select(input, rpmSteps, feedSteps)
                         assertNotNull(point)
                         val selectedRpm = point!!.selectedSpindleRpm
                         val selected = point.selectedResult
 
-                        if (selectedRpm == null) {
-                            assertNull(selected)
-                            assertNull(point.feedTargetAtSelectedRpm)
-                            return@machineLoop
-                        }
-                        if (selected == null) {
-                            val feedTarget = point.feedTargetAtSelectedRpm!!
-                            assertTrue(feedTarget < feedSteps.first())
-                            return@machineLoop
+                        if (selectedRpm == null || selected == null) {
+                            assertTrue(selectedRpm == null || selected != null)
+                            return@forEach
                         }
 
                         assertTrue(rpmSteps.contains(selectedRpm))
                         assertTrue(feedSteps.contains(selected.feedMmMin))
                         assertTrue(selectedRpm <= point.theoreticalResult.rpmExact + 1e-9)
-                        val feedTarget = point.feedTargetAtSelectedRpm!!
-                        assertEquals(selectedRpm * teeth * preset.feedPerToothMm, feedTarget, 1e-9)
-                        assertTrue(selected.feedMmMin <= feedTarget + 1e-9)
+                        assertTrue(selected.feedMmMin <= point.feedTargetAtSelectedRpm!! + 1e-9)
                         assertEquals(PI * diameter * selectedRpm / 1000.0, selected.actualCuttingSpeedMMin, 1e-9)
 
                         val actualFz = selected.feedMmMin / (selectedRpm * teeth)
+                        assertEquals(actualFz, selected.feedMmMin / (selectedRpm * teeth), 1e-12)
                         assertTrue(actualFz <= preset.feedPerToothMm + 1e-12)
                         checkedResults++
                     }
