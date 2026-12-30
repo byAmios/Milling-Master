@@ -318,7 +318,7 @@ fun CalculatorScreen(padding: PaddingValues) {
                     }
 
                     Text(
-                        "Профиль: ${preset.workpieceLabel} · ${preset.cutterLabel}. База: Vc ${preset.cuttingSpeedMMin.formatNumber()} м/мин · fz ${preset.feedPerToothMm.formatPerTooth()} мм/зуб",
+                        "Профиль: ${preset.workpieceLabel} · ${preset.cutterLabel}. Vc: ${preset.cuttingSpeedMMin.formatNumber()} м/мин · fz для выбранного D: ${preset.feedPerToothMm.formatPerTooth()} мм/зуб",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -344,7 +344,7 @@ fun CalculatorScreen(padding: PaddingValues) {
                     }
 
                     Text(
-                        "Стартовая оценка, не паспортный режим. Не учтены точная марка/термообработка, геометрия и покрытие фрезы, вылет, радиальное/осевое зацепление, полный паз, мощность и крутящий момент. Для полного паза и осевого врезания подачу проверь отдельно по каталогу изготовителя. При HB 250 и выше общий профиль не применяется.",
+                        "Стартовая оценка, не паспортный режим. Для HSS fz ограничивается диаметром; точная марка/термообработка, геометрия и покрытие фрезы, вылет, радиальное/осевое зацепление, полный паз, мощность и крутящий момент отдельно не рассчитываются. Для полного паза и осевого врезания подачу проверь по каталогу изготовителя. При HB 250 и выше общий профиль не применяется.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
