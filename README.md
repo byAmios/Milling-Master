@@ -30,7 +30,7 @@ The arithmetic and step-selection logic are unit-tested. A requested value is ne
 - Material/tool values are preliminary family-level starting points, not manufacturer-specific cutting data.
 - T15K6 is only paired with the generic carbon/alloy-steel profile. VK8 is limited to non-ferrous materials and specifically identified gray cast iron. Unsupported combinations produce no automatic preset.
 - High-strength aluminium/beryllium bronzes are not assigned the generic bronze profile.
-- HSS feed per tooth is reduced by tool diameter using published lower-end values. For R6M5 on structural steel and identified gray cast iron, the cap uses the lowest feed value from the relevant TIZ diameter row across its engagement columns.
+- HSS/HSS-E feed per tooth is reduced by tool diameter using published lower-end values. For structural steel and identified gray cast iron, the R6M5 TIZ table's lowest feed value per diameter is also used as a conservative cap for both HSS and HSS-E.
 - HSS-E currently uses conservative HSS starting values; there is no separate HSS-E table in this quick profile.
 - The calculator still does not determine the exact alloy/temper, cutter geometry/coating, effective cutting diameter (Dcap), radial/axial engagement, full-slot/axial-plunge reduction, tool overhang, power or torque. For ball-nose/round-insert cutters, Dcap can differ from nominal D. Use the actual effective tooth count Zc and verify maker data and machine limits before machining.
 

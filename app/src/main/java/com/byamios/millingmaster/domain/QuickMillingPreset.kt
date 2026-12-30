@@ -94,13 +94,13 @@ object QuickMillingPresetSelector {
                 else Triple(22.0, 0.025, "Конструкционная сталь")
         }
 
-        val isR6M5 = cutterFamily == CutterFamily.HSS
+        val useR6M5LowerCap = cutterFamily == CutterFamily.HSS || cutterFamily == CutterFamily.HSS_E
         val feedPerTooth = if (
             cutterFamily == CutterFamily.HSS || cutterFamily == CutterFamily.HSS_E
         ) {
             diameterMm
                 ?.takeIf { it.isFinite() && it > 0.0 }
-                ?.let { diameterAwareHssFeed(family, isGrayCastIron, isR6M5, it, values.second) }
+                ?.let { diameterAwareHssFeed(family, isGrayCastIron, useR6M5LowerCap, it, values.second) }
                 ?: values.second
         } else {
             values.second
@@ -148,7 +148,7 @@ object QuickMillingPresetSelector {
     private fun diameterAwareHssFeed(
         family: WorkpieceFamily,
         isGrayCastIron: Boolean,
-        isR6M5: Boolean,
+        useR6M5LowerCap: Boolean,
         diameterMm: Double,
         baseFeedPerToothMm: Double
     ): Double {
@@ -161,7 +161,7 @@ object QuickMillingPresetSelector {
             else -> 0.0635
         }
 
-        val tizMinimum = if (isR6M5) {
+        val tizMinimum = if (useR6M5LowerCap) {
             when {
                 family == WorkpieceFamily.STRUCTURAL_STEEL -> when {
                     diameterMm < 4.0 -> 0.003
