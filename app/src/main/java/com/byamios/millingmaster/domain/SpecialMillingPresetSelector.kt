@@ -38,7 +38,7 @@ object SpecialMillingPresetSelector {
      * conservatively in selectDisk().
      */
     private val diskCells = listOf(
-        DiskCell(63.0, 16, 4.0, 16.0, 8.0, 0.04, 33.0),
+        DiskCell(63.0, 16, 5.0, 8.0, 8.0, 0.04, 33.0),
         DiskCell(100.0, 20, 10.0, 16.0, 5.0, 0.05, 40.0),
         DiskCell(100.0, 20, 10.0, 16.0, 8.0, 0.04, 33.0),
         DiskCell(100.0, 20, 10.0, 16.0, 15.0, 0.03, 33.0),
