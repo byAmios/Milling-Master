@@ -83,7 +83,7 @@ fun CalculatorScreen(padding: PaddingValues) {
         listOf(it.name, it.grade, it.groupName).filter(String::isNotBlank).joinToString(" ")
     }.orEmpty()
     val preset = if (material == null) null else
-        QuickMillingPresetSelector.select(workpieceDescription, selectedCutterMaterial)
+        QuickMillingPresetSelector.select(workpieceDescription, selectedCutterMaterial, diameter)
 
     val isFu400R = MachineStepSelector.isFu400R(machine?.name, machine?.model)
     val is6T13 = MachineStepSelector.is6T13_29(machine?.name, machine?.model)
@@ -122,7 +122,7 @@ fun CalculatorScreen(padding: PaddingValues) {
     val calculationIssue = when {
         machine == null -> "Добавь станок в каталоге «Станки»."
         material == null -> "Добавь материал заготовки в каталоге «Материалы»."
-        preset == null -> "Для этого материала пока нет усреднённого профиля. Выбери сталь, чугун, медь, бронзу, латунь, алюминий или нержавеющую сталь."
+        preset == null -> "Для этой пары заготовки и фрезы нет подходящего стартового профиля. Проверь марку материала и совместимость режущего сплава."
         diameter == null -> "Введи диаметр фрезы больше нуля."
         teeth == null -> "Введи число режущих зубьев больше нуля."
         operatingPoint == null -> "Не удалось рассчитать режим. Проверь диаметр, число зубьев и выбранные материалы."
@@ -219,12 +219,22 @@ fun CalculatorScreen(padding: PaddingValues) {
                         value = teethText,
                         onValueChange = { teethText = it.filter(Char::isDigit) },
                         modifier = Modifier.weight(1f),
-                        label = { Text("Число зубьев Z") },
+                        label = { Text("Эффективные зубья Zc") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         colors = calculatorFieldColors()
                     )
                 }
+                Text(
+                    "Для обычной концевой фрезы Zc обычно равно числу канавок. Для головки со сменными пластинами указывай эффективное Zc, а не просто физическое количество пластин.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    "Для шаровой/радиусной фрезы и торцевой головки рабочий Dcap может отличаться от наружного D. Сейчас используется введённый диаметр.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
 
@@ -332,7 +342,7 @@ fun CalculatorScreen(padding: PaddingValues) {
                     }
 
                     Text(
-                        "Профиль усреднённый: точная марка сплава, геометрия и покрытие фрезы, вылет и глубина резания отдельно не учитываются. Сверь значения с рекомендациями изготовителя и проверь пробным проходом.",
+                        "Стартовая оценка, не паспортный режим. Не учтены точная марка/твёрдость сплава, геометрия и покрытие фрезы, вылет, радиальное/осевое зацепление, полный паз, мощность и крутящий момент. Для полного паза и осевого врезания подачу проверь отдельно по каталогу изготовителя.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

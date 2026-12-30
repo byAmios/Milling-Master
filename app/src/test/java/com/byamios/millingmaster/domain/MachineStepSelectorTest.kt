@@ -28,6 +28,7 @@ class MachineStepSelectorTest {
         assertNull(MachineStepSelector.selectFu400Feed(Double.POSITIVE_INFINITY))
         assertNull(MachineStepSelector.selectAtOrBelow(10.0, emptyList()))
     }
+
     @Test
     fun selectsConfirmed6T13RpmStepsIncludingHalfRpm() {
         assertEquals(31.5, MachineStepSelector.select6T13Rpm(31.5)!!, 0.0)
@@ -66,6 +67,28 @@ class MachineStepSelectorTest {
     }
 
     @Test
+    fun respectsEveryStepBoundaryForAllFourTables() {
+        val tables = listOf(
+            MachineStepSelector.fu400RpmSteps,
+            MachineStepSelector.fu400FeedSteps,
+            MachineStepSelector.machine6T13RpmSteps,
+            MachineStepSelector.machine6T13FeedSteps
+        )
+
+        tables.forEach { steps ->
+            steps.forEachIndexed { index, step ->
+                assertEquals(step, MachineStepSelector.selectAtOrBelow(step, steps)!!, 0.0)
+                assertEquals(step, MachineStepSelector.selectAtOrBelow(step + 0.01, steps)!!, 0.0)
+                if (index == 0) {
+                    assertNull(MachineStepSelector.selectAtOrBelow(step - 0.01, steps))
+                } else {
+                    assertEquals(steps[index - 1], MachineStepSelector.selectAtOrBelow(step - 0.01, steps)!!, 0.0)
+                }
+            }
+        }
+    }
+
+    @Test
     fun recognizesMachineNamesInLatinAndCyrillicVariants() {
         assertEquals(true, MachineStepSelector.isFu400R("FU 400 R"))
         assertEquals(true, MachineStepSelector.isFu400R("ФУ-400 Р"))
@@ -73,5 +96,4 @@ class MachineStepSelectorTest {
         assertEquals(true, MachineStepSelector.is6T13_29("6T13 29"))
         assertEquals(false, MachineStepSelector.is6T13_29("6Т12-29"))
     }
-
 }

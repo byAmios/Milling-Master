@@ -18,9 +18,21 @@ Offline Android application for a machinist's reference workflow.
 - Cutter taxonomy, materials and data-entry rules: [docs/TOOL_CATALOG.md](docs/TOOL_CATALOG.md)
 
 ## Quick calculator
-The main calculator intentionally asks only for the machine, workpiece material, cutter material, cutter diameter and effective tooth count. It uses broad family-level starting values for R6M5 HSS, R6M5K5 HSS-E, VK8 carbide and T15K6 carbide, then selects the available spindle/feed steps for FU 400 R or 6Т13-29. It does not require ap, ae, overhang or tooth geometry for this quick estimate.
+The main calculator asks only for the machine, workpiece material, cutter material, cutter diameter and effective tooth count. It then selects spindle/feed steps for FU 400 R or 6Т13-29. It intentionally does not ask for ap, ae, overhang or tooth geometry.
 
-These are averaged preliminary values, not manufacturer cutting data. The quick calculator does not validate cutter geometry, coating, exact alloy/temper, engagement, overhang, power or torque. Check the tool maker's data and machine limits before machining.
+The calculation formulas are:
+- spindle speed: n = 1000 × Vc / (π × D)
+- table feed: Vf = n × Zc × fz
+
+The arithmetic and step-selection logic are unit-tested. A requested value is never rounded up: the nearest available spindle/feed setting at or below the calculated target is selected. Feed is recalculated from the selected spindle RPM before the feed step is chosen.
+
+## Limits of the quick estimate
+- Material/tool values are preliminary family-level starting points, not manufacturer-specific cutting data.
+- T15K6 is only paired with the generic carbon/alloy-steel profile. VK8 is limited to non-ferrous materials and specifically identified gray cast iron. Unsupported combinations produce no automatic preset.
+- High-strength aluminium/beryllium bronzes are not assigned the generic bronze profile.
+- HSS feed per tooth is reduced by tool diameter using published lower-end values. For R6M5 on structural steel and identified gray cast iron, the cap uses the lowest feed value from the relevant TIZ diameter row across its engagement columns.
+- HSS-E currently uses conservative HSS starting values; there is no separate HSS-E table in this quick profile.
+- The calculator still does not determine the exact alloy/temper, cutter geometry/coating, effective cutting diameter (Dcap), radial/axial engagement, full-slot/axial-plunge reduction, tool overhang, power or torque. For ball-nose/round-insert cutters, Dcap can differ from nominal D. Use the actual effective tooth count Zc and verify maker data and machine limits before machining.
 
 ## Safety boundary
 This app is a reference and record-keeping aid. It does not issue unattended, ready-to-run cutting parameters. Any machining data must be checked against the tool manufacturer's documentation, workpiece material specification, machine documentation and competent shop practice before use.
