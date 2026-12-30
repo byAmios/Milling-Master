@@ -270,7 +270,7 @@ object SpecialMillingPresetSelector {
     private fun isCarbonSteel(text: String): Boolean {
         val value = text.lowercase().replace('ё', 'е')
         if (hasSpecialSteelToken(value)) return false
-        return Regex("""(?:^|\\s)(?:ст\\s*[356]|сталь\\s*(?:10|20|35|45|50|60)|углеродистая)(?:$|\\s|[,;])""")
+        return Regex("""(?:^|\s)(?:ст\s*[356]|сталь\s*(?:10|20|35|45|50|60)|углеродистая)(?:$|\s|[,;])""")
             .containsMatchIn(value)
     }
 
