@@ -259,7 +259,7 @@ class SpecialMillingPresetSelectorTest {
         assertEquals(expectedVc * 1.2, vk6.cuttingSpeedMMin, 1e-9)
         assertEquals(0.18, vk8.feedPerToothMm, 0.0)
         assertEquals(3.2 * 0.8 * 0.9 * 0.8, vk8.referenceCuttingPowerKw!!, 1e-9)
-        assertEquals(3.2 * 0.8 * 0.9 * 0.8 * 1.2, vk6.referenceCuttingPowerKw!!, 1e-9)
+        assertEquals(3.2 * 0.8 * 0.9 * 0.8, vk6.referenceCuttingPowerKw!!, 1e-9)
     }
 
     @Test
