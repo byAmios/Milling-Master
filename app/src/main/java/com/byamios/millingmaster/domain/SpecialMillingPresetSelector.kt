@@ -87,6 +87,7 @@ object SpecialMillingPresetSelector {
             5.0 to FaceCell(642.0, 4.9), 8.0 to FaceCell(612.0, 7.1)
         ),
         0.6 to mapOf(
+            1.5 to FaceCell(668.0, 3.0),
             3.0 to FaceCell(623.0, 5.1),
             5.0 to FaceCell(592.0, 7.6), 8.0 to FaceCell(565.0, 11.0)
         ),
@@ -227,7 +228,9 @@ object SpecialMillingPresetSelector {
                 val vc = cell.vc * materialFactor * hardnessFactor *
                     0.8 * 0.9 * 1.1 * 0.85
                 val powerHardnessFactor = steelFacePowerHardnessFactor(hardness) ?: return null
-                val referencePower = cell.powerKw * powerByTeeth * powerHardnessFactor
+                val powerSpeedFactor = steelFacePowerSpeedFactor(vc) ?: return null
+                val referencePower = cell.powerKw * powerByTeeth *
+                    powerHardnessFactor * powerSpeedFactor
                 QuickMillingPreset(
                     cuttingSpeedMMin = vc,
                     feedPerToothMm = 0.08,
@@ -242,7 +245,8 @@ object SpecialMillingPresetSelector {
                         ", получистовая обработка 0,8, угол 90° — 0,9, головка с МНП — 1,1, сухое резание — 0,85, стойкость 120 мин — 1,0. Для мощности применены отдельный коэффициент kN по твёрдости и табличный коэффициент по Z=" + powerByTeeth + ". Коэффициент Vc по Z из соседней таблицы 6.10 здесь не применяется. " +
                         "Мощность по таблице с поправкой на Z=" + teeth + " составляет около " +
                         String.format(java.util.Locale.US, "%.2f", referencePower) +
-                        " кВт после поправок на HB и Z; это мощность резания, а не проверка двигателя станка.",
+                        " кВт после поправок kN по HB, Z и фактической Vc (" + powerSpeedFactor +
+                        "); это мощность резания, а не проверка двигателя станка.",
                     sourceLabel = "Косовский, таблица 6.11 и поправочные коэффициенты"
                 ).copy(referenceCuttingPowerKw = referencePower)
             }
@@ -287,7 +291,7 @@ object SpecialMillingPresetSelector {
                 ).copy(referenceCuttingPowerKw = referencePower)
             }
             (grade.equals("ВК8", ignoreCase = true) || grade.equals("ВК6", ignoreCase = true)) &&
-                isAluminium(normalized) -> {
+                isSupportedD16Aluminium(normalized) -> {
                 val cell = aluminiumFace[ratioKey]?.get(depth) ?: return null
                 val powerByTeeth = aluminiumPowerByTeeth[teeth] ?: return null
                 val gradeFactor = if (grade.equals("ВК6", ignoreCase = true)) 1.2 else 1.0
@@ -398,6 +402,19 @@ object SpecialMillingPresetSelector {
         return min(factors[lower], factors[upper])
     }
 
+    /**
+     * Table 6.11 has a separate power correction by cutting-speed band.
+     * This factor changes the reference N value, not the selected Vc.
+     */
+    private fun steelFacePowerSpeedFactor(vc: Double): Double? = when {
+        !vc.isFinite() || vc <= 0.0 -> null
+        vc <= 150.0 -> 1.0
+        vc <= 200.0 -> 0.95
+        vc <= 300.0 -> 0.90
+        vc <= 400.0 -> 0.85
+        else -> null
+    }
+
     private fun hssFaceHardnessFactor(hardnessHB: Int?): Double? {
         if (hardnessHB == null) return 0.8
         val hardnessMpa = hardnessHB * 9.80665
@@ -466,8 +483,19 @@ object SpecialMillingPresetSelector {
     private fun isGrayCastIron(text: String): Boolean =
         text.contains("сер") || Regex("""сч\s*\d+""").containsMatchIn(text)
 
-    private fun isAluminium(text: String): Boolean =
-        text.contains("алю") && !text.contains("бронза")
+    /**
+     * Table 6.13's 0.85 alloy correction is only valid for its listed
+     * alloy group (including D16/D16T and V95). Generic "aluminum" entries
+     * must not silently inherit D16 cutting data.
+     */
+    private fun isSupportedD16Aluminium(text: String): Boolean {
+        val value = text.lowercase().replace('ё', 'е')
+        if (!value.contains("алю") || value.contains("бронза")) return false
+        return listOf(
+            "д16", "d16", "в95", "в93", "ал7", "ал8", "ал10",
+            "ак5м7", "ак4", "ак8"
+        ).any { value.contains(it) }
+    }
 
     private fun closeTo(left: Double, right: Double): Boolean = abs(left - right) <= 0.01
 }
